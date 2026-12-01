@@ -6,10 +6,20 @@
  * screen as HTML (renderOverlay), and into downloaded files on a canvas
  * (renderCanvas), so both always match.
  *
- * Your own images carry a faint "C Baker" signature watermark in the
- * image file itself (publish_images.py adds it), so no signature is drawn
- * over them. Another photographer's image (IsOwn = 0) has no watermark;
- * their name is drawn where the signature goes (signatureFor).
+ * The web files are plain -- nothing is baked in. The "C Baker" signature
+ * is drawn beside the caption on screen (signatureFor); another
+ * photographer's image (IsOwn = 0) shows their name there instead.
+ *
+ * Every download is built here on a canvas and always signed: a captioned
+ * one has the signature beside the caption; a plain one gets the faint
+ * watermark at the bottom right (drawSignature), the right way up after
+ * any turning. Square is the _fav, or the centre 4:5 cut of the _full when
+ * there's no _fav (renderCanvas opts.cut45).
+ *
+ * WALLS: when MyWorks has a hand-made <base>_wall.jpg, publish_images puts
+ * it on the web as images/full/<base>_wall.jpg (data.php gives it as
+ * im.wall). On a landscape screen, and for landscape downloads, that wall
+ * is shown as it is instead of turning the _full (sourceFor).
  *
  * Also handles fitting an image to the screen, rotating it 90 degrees when
  * the image and screen orientations differ (counterclockwise by default,
@@ -42,6 +52,7 @@
         nameColor: 'rgba(255, 255, 255, 0.9)',
         textColor: 'rgba(255, 255, 255, 0.74)',
         sigColor:  'rgba(255, 255, 255, 0.9)',
+        sigWatermark: 'rgba(255, 255, 255, 0.28)',   // captions.SIG_ALPHA, as in the web files
         sigScale:  2.4,
         letterSpacing: 0.03,
         lineHeight: 1.35
@@ -100,13 +111,14 @@
         return { name: im.title || card.name, key: card.dsoKey, equipment: im.equipment, date: im.date };
     }
 
-    // Your images already have the signature watermarked into the file, so
-    // nothing is drawn; another photographer's image in the gallery
-    // (IsOwn = 0) gets their name instead (blank if none recorded).
+    // The signature for an image, on screen and in downloads: yours on your
+    // own images, the photographer's name on anyone else's (IsOwn = 0;
+    // blank if none recorded).
     function signatureFor(im) {
-        if (!im || im.isOwn === undefined || im.isOwn) return '';
+        if (!im || im.isOwn === undefined || im.isOwn) return SIGNATURE;
         return im.attribution || '';
     }
+    var downloadSignature = signatureFor;
 
     // meta: { name, key, equipment, date }
     function overlayParts(meta) {
@@ -194,6 +206,12 @@
             left: (boxW - visW) / 2,
             top: (boxH - visH) / 2
         };
+    }
+
+    // Which file to show in a box: the hand-made wall on a landscape screen
+    // when there is one, else the main picture (turned as need be).
+    function sourceFor(main, wall, boxW, boxH) {
+        return wall && !screenIsPortrait(boxW, boxH) ? wall : main;
     }
 
     // Overlay text size from the visible image width: small and steady.
@@ -303,6 +321,22 @@
         return 'italic ' + weight + ' ' + size + 'px "' + CAPTION.family + '", system-ui, sans-serif';
     }
 
+    // Signature alone at the bottom right of a W x H canvas, placed as
+    // drawCaption places it (and as publish_images bakes it in).
+    function drawSignature(c, W, H, text, color) {
+        if (!text) return;
+        var C = CAPTION;
+        var fs = Math.max(14, Math.round(W * 0.016));
+        c.save();
+        c.letterSpacing = '0px';
+        c.font = '400 ' + (C.sigScale * fs) + 'px "' + C.sigFamily + '", cursive';
+        c.fillStyle = color || C.sigWatermark;
+        c.textAlign = 'right';
+        c.textBaseline = 'alphabetic';
+        c.fillText(text, W - 1.3 * fs, H - 0.9 * fs - 0.3 * fs + 0.05 * fs);
+        c.restore();
+    }
+
     // Draw the caption and signature along the bottom of a W x H canvas.
     function drawCaption(c, W, H, meta, signature) {
         var C = CAPTION;
@@ -387,11 +421,27 @@
      * ('portrait' / 'landscape'; anything else keeps it as is), with the
      * caption when opts.caption is true. Returns the canvas. When it's
      * rotated and opts.flip is true, it's also flipped left to right (after
-     * turning); the caption is never mirrored.
-     *   opts: { orientation, clockwise, flip, caption, meta, signature }
+     * turning); the caption is never mirrored. opts.watermark (text) draws a
+     * faint signature at the bottom right when there's no caption.
+     * opts.cut45 first cuts the centre 4:5 of the picture (full width,
+     * equal amounts off the top and bottom) -- a fav made from a _full.
+     *   opts: { orientation, clockwise, flip, caption, meta, signature, watermark, cut45 }
      */
     function renderCanvas(img, opts) {
         opts = opts || {};
+        if (opts.cut45) {
+            var iw = img.naturalWidth, ih = img.naturalHeight, cx = 0, cy = 0, cw = iw, ch = ih;
+            if (iw / ih <= 0.8) { ch = Math.round(iw / 0.8); cy = Math.floor((ih - ch) / 2); }
+            else                { cw = Math.round(ih * 0.8); cx = Math.floor((iw - cw) / 2); }
+            var cutCv = document.createElement('canvas');
+            cutCv.width = cw;
+            cutCv.height = ch;
+            cutCv.getContext('2d').drawImage(img, cx, cy, cw, ch, 0, 0, cw, ch);
+            var o = {};
+            for (var k in opts) if (Object.prototype.hasOwnProperty.call(opts, k)) o[k] = opts[k];
+            o.cut45 = false;
+            return renderCanvas({ naturalWidth: cw, naturalHeight: ch, source: cutCv }, o);
+        }
         var w = img.naturalWidth, h = img.naturalHeight;
         var rot = 0;
         if ((opts.orientation === 'portrait' || opts.orientation === 'landscape') && w !== h) {
@@ -407,9 +457,10 @@
         c.translate(W / 2, H / 2);
         if (rot && opts.flip) c.scale(-1, 1);   // mirrored after turning
         c.rotate(rot * Math.PI / 180);
-        c.drawImage(img, -w / 2, -h / 2);
+        c.drawImage(img.source || img, -w / 2, -h / 2);
         c.restore();
         if (opts.caption && opts.meta) drawCaption(c, W, H, opts.meta, opts.signature);
+        else if (opts.watermark) drawSignature(c, W, H, opts.watermark);
         return cv;
     }
 
@@ -421,9 +472,12 @@
         isFlipped: isFlipped,
         metaFor: metaFor,
         signatureFor: signatureFor,
+        downloadSignature: downloadSignature,
         overlayParts: overlayParts,
         overlayText: overlayText,
         fitImage: fitImage,
+        sourceFor: sourceFor,
+        screenIsPortrait: screenIsPortrait,
         fitWidth: fitWidth,
         overlaySize: overlaySize,
         applyLayout: applyLayout,

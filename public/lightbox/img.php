@@ -10,10 +10,15 @@
 // fresh preview automatically. If GD isn't available or the image is too
 // big to decode, the original is served instead.
 //
-// A _wall file name is made from the session's _full, turned to landscape
+// A _wall file name is the hand-made _wall in MyWorks if there is one,
+// served as it is. Otherwise it is made from the session's _full, turned to landscape
 // (lib.php lb_image_source(): counterclockwise, or clockwise for _cw_, then
 // flipped left to right for _fw_). Both its preview and its size=full
 // version are cached turned.
+//
+// A _fav name with no _fav in the session (or &gen=1) is the fav
+// publish_images.py makes from the _full: cut to 4:5, equal amounts off the
+// top and bottom (lib.php lb_fav_crop()). Cached cut, too.
 // ============================================================
 
 require_once __DIR__ . '/../admin/auth_api.php';
@@ -22,7 +27,8 @@ require_once __DIR__ . '/lib.php';
 const LB_PREVIEW_MAX = 1200;
 const LB_PREVIEW_QUALITY = 85;
 
-$source = lb_image_source((string)($_GET['p'] ?? ''), (string)($_GET['s'] ?? ''), (string)($_GET['f'] ?? ''));
+$source = lb_image_source((string)($_GET['p'] ?? ''), (string)($_GET['s'] ?? ''), (string)($_GET['f'] ?? ''),
+                         !empty($_GET['gen']));
 if ($source === null) {
     http_response_code(404);
     header('Content-Type: text/plain');
@@ -32,6 +38,7 @@ if ($source === null) {
 $path   = $source['path'];
 $rotate = $source['rotate'];        // degrees clockwise
 $flip   = !empty($source['flip']);  // flipped left to right after turning
+$crop   = !empty($source['crop']);  // a generated fav: cut from the _full
 $full   = ($_GET['size'] ?? '') === 'full';
 
 function lb_send_file(string $file): void
@@ -51,13 +58,13 @@ function lb_send_file(string $file): void
     exit;
 }
 
-if ($full && !$rotate) {
+if ($full && !$rotate && !$crop) {
     lb_send_file($path);
 }
 
 $cacheDir = __DIR__ . '/../cache/lightbox';
 $key = md5(strtolower($path) . '|' . filemtime($path) . '|' . filesize($path) . '|'
-         . ($full ? 'full' : LB_PREVIEW_MAX) . '|r' . $rotate . ($flip ? '|f' : ''));
+         . ($full ? 'full' : LB_PREVIEW_MAX) . '|r' . $rotate . ($flip ? '|f' : '') . ($crop ? '|c' : ''));
 $cached = $cacheDir . DIRECTORY_SEPARATOR . $key . '.jpg';
 
 if (is_file($cached)) {
@@ -66,7 +73,7 @@ if (is_file($cached)) {
 
 $info = @getimagesize($path);
 $small = $info && max($info[0], $info[1]) <= LB_PREVIEW_MAX;
-if (!function_exists('imagecreatefromjpeg') || !$info || (!$rotate && $small)) {
+if (!function_exists('imagecreatefromjpeg') || !$info || (!$rotate && !$crop && $small)) {
     lb_send_file($path);          // no GD, unreadable header, or already small and upright
 }
 
@@ -76,6 +83,13 @@ if (!function_exists('imagecreatefromjpeg') || !$info || (!$rotate && $small)) {
 $dst = @imagecreatefromjpeg($path);
 if (!$dst) {
     lb_send_file($path);
+}
+if ($crop) {
+    [$cx, $cy, $cw, $ch] = lb_fav_crop(imagesx($dst), imagesy($dst));
+    $cut = imagecrop($dst, ['x' => $cx, 'y' => $cy, 'width' => $cw, 'height' => $ch]);
+    imagedestroy($dst);
+    if (!$cut) lb_send_file($path);
+    $dst = $cut;
 }
 if (!$full && !$small) {
     [$w, $h] = [imagesx($dst), imagesy($dst)];

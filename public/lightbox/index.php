@@ -6,7 +6,8 @@
 //
 // Shows every session's _fav / _full / _wall / _4k image for one DSO side
 // by side in a grid (walls are the _full turned to landscape on the fly,
-// clockwise for _cw_ -- see lib.php), with 1–5 stars and a note per image (ImageRatings
+// clockwise for _cw_, tagged "generated" -- unless MyWorks has a hand-made
+// _wall, see lib.php), with 1–5 stars and a note per image (ImageRatings
 // table). The DSO is picked with a titling.py-style fragment (andro, m31,
 // wizard, ngc7380_mosaic). Data comes from api.php, pixels from img.php.
 //
@@ -46,12 +47,12 @@ $init = [
     --danger:  #f85149;
     --ok:      #3fb950;
     --text:    #c9d1d9;
-    --muted:   #8b949e;
+    --muted:   #c2c6cb;
     --radius:  6px;
     --tile:    300px;
   }
   html, body { background: var(--bg); color: var(--text); }
-  body { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 14px; min-height: 100vh; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 21px; min-height: 100vh; }
   button, input, select, textarea { font: inherit; color: inherit; }
 
   /* ── Top bar ─────────────────────────────────────────── */
@@ -61,26 +62,26 @@ $init = [
     padding: 10px 18px; background: rgba(22,27,34,0.96);
     border-bottom: 1px solid var(--border); backdrop-filter: blur(6px);
   }
-  .brand { color: var(--accent); font-weight: 600; font-size: 15px; text-decoration: none; white-space: nowrap; }
+  .brand { color: var(--accent); font-weight: 600; font-size: 22px; text-decoration: none; white-space: nowrap; }
   .mode {
-    font-size: 12px; color: var(--muted); text-decoration: none; white-space: nowrap;
+    font-size: 18px; color: var(--muted); text-decoration: none; white-space: nowrap;
     border: 1px solid var(--border); border-radius: 10px; padding: 2px 9px;
   }
   a.mode[href]:hover { border-color: var(--accent); color: var(--text); }
   .picker { display: flex; align-items: center; gap: 6px; }
   .navbtn {
-    width: 32px; height: 34px; border-radius: var(--radius); cursor: pointer;
-    background: var(--raised); border: 1px solid var(--border); font-size: 16px; line-height: 1;
+    width: 44px; height: 48px; border-radius: var(--radius); cursor: pointer;
+    background: var(--raised); border: 1px solid var(--border); font-size: 24px; line-height: 1;
   }
   .navbtn:hover { border-color: var(--accent); }
   .search { position: relative; }
   .search input {
-    width: 300px; height: 34px; padding: 0 12px; border-radius: var(--radius);
+    width: 400px; height: 48px; padding: 0 12px; border-radius: var(--radius);
     background: var(--bg); border: 1px solid var(--border); outline: none;
   }
   .search input:focus { border-color: var(--accent); }
   .suggest {
-    position: absolute; top: 38px; left: 0; width: 420px; max-height: 60vh; overflow-y: auto;
+    position: absolute; top: 52px; left: 0; width: 600px; max-height: 60vh; overflow-y: auto;
     list-style: none; background: var(--surface); border: 1px solid var(--border);
     border-radius: var(--radius); box-shadow: 0 10px 30px rgba(0,0,0,0.5); display: none;
   }
@@ -93,9 +94,9 @@ $init = [
   .suggest li.active, .suggest li:hover { background: rgba(88,166,255,0.12); }
   .suggest .s-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .suggest .s-name small { color: var(--muted); margin-left: 6px; }
-  .suggest .s-count { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .suggest .s-count { color: var(--muted); font-size: 18px; white-space: nowrap; }
   .suggest .s-count b { color: var(--text); font-weight: 600; }
-  .suggest .pick { color: var(--accent); font-size: 11px; margin-left: 6px; }
+  .suggest .pick { color: var(--accent); font-size: 16px; margin-left: 6px; }
 
   .types { display: flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
   .types button {
@@ -103,12 +104,12 @@ $init = [
     cursor: pointer; white-space: nowrap;
   }
   .types button:last-child { border-right: 0; }
-  .types button .n { color: var(--muted); font-size: 12px; margin-left: 4px; }
+  .types button .n { color: var(--muted); font-size: 18px; margin-left: 4px; }
   .types button.on { background: var(--accent); color: #000; font-weight: 600; }
   .types button.on .n { color: rgba(0,0,0,0.6); }
   .types button.empty:not(.on) { color: var(--muted); }
 
-  .opts { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
+  .opts { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 20px; }
   .opts label { display: flex; align-items: center; gap: 5px; cursor: pointer; white-space: nowrap; }
   .opts select {
     background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 6px;
@@ -117,20 +118,52 @@ $init = [
 
   /* ── Heading ─────────────────────────────────────────── */
   .head { padding: 18px 18px 6px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
-  .head h1 { font-size: 22px; font-weight: 600; color: #e6edf3; }
+  .head h1 { font-size: 33px; font-weight: 600; color: #e6edf3; }
   .head .sub { color: var(--muted); }
-  .head .sub code { color: var(--text); background: var(--raised); padding: 1px 6px; border-radius: 4px; font-size: 12px; }
+  .head .sub code { color: var(--text); background: var(--raised); padding: 1px 6px; border-radius: 4px; font-size: 18px; }
   .banner {
-    margin: 8px 18px 0; padding: 8px 12px; border-radius: var(--radius); font-size: 13px;
+    margin: 8px 18px 0; padding: 8px 12px; border-radius: var(--radius); font-size: 20px;
     border: 1px solid rgba(210,153,34,0.6); background: rgba(210,153,34,0.1); color: #e3b341;
   }
-  .missing { padding: 4px 18px 0; color: var(--muted); font-size: 13px; }
+  .missing { padding: 4px 18px 0; color: var(--muted); font-size: 20px; }
+  /* MyWorks and the website / gallery out of step (local only) */
+  .fix {
+    margin: 8px 18px 0; padding: 10px 14px; border-radius: var(--radius); font-size: 18px;
+    border: 1px solid rgba(88,166,255,0.5); background: rgba(88,166,255,0.08); color: var(--text);
+  }
+  .fix ul { margin: 6px 0 8px 22px; }
+  .fix li { margin: 2px 0; }
+  .fix code { background: var(--raised); padding: 1px 6px; border-radius: 4px; font-size: 16px; }
+  .fix .fix-btn {
+    background: var(--accent); color: #000; font-weight: 600; border: 0; border-radius: var(--radius);
+    padding: 6px 14px; cursor: pointer;
+  }
+  .fix .fix-btn:disabled { opacity: 0.6; cursor: wait; }
+  .fix .fix-note { color: var(--muted); font-size: 16px; margin-left: 10px; }
+  .fix .fix-err { color: var(--danger); }
+  .fix details { margin-top: 8px; }
+  /* background publish + sync after a fav delete (bottom right) -- it says
+     everything about the run itself, whatever image is on screen */
+  .bgjob {
+    position: fixed; right: 18px; bottom: 18px; z-index: 50; max-width: min(60vw, 900px);
+    padding: 8px 14px; border-radius: var(--radius); font-size: 16px;
+    border: 1px solid rgba(88,166,255,0.5); background: var(--raised); color: var(--text);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+  }
+  .bgjob.ok  { border-color: rgba(63,185,80,0.6); }
+  .bgjob.bad { border-color: var(--danger); }
+  .bgjob.bad .bghead { color: var(--danger); cursor: pointer; }
+  .bgjob code { background: var(--bg); padding: 1px 6px; border-radius: 4px; font-size: 15px; }
+  .bgjob .bgclose { margin-left: 10px; background: none; border: 0; color: var(--muted); font-size: 18px; cursor: pointer; }
+  .bgjob .bgdetail div { color: var(--danger); margin-top: 6px; }
+  .bgjob pre { white-space: pre-wrap; font-size: 14px; color: var(--muted); max-height: 45vh; overflow: auto; margin-top: 6px; }
+  .fix pre { white-space: pre-wrap; font-size: 15px; color: var(--muted); max-height: 40vh; overflow: auto; margin-top: 6px; }
   .missing span { white-space: nowrap; }
 
   /* ── Grid ────────────────────────────────────────────── */
   .grid {
     display: grid; gap: 16px; padding: 14px 18px 40px;
-    grid-template-columns: repeat(auto-fill, minmax(min(var(--tile), 100%), 1fr));
+    grid-template-columns: repeat(auto-fill, min(var(--tile), 100%));   /* tiles exactly the Size slider's width */
     align-items: start;
   }
   .tile {
@@ -143,33 +176,74 @@ $init = [
   .frame img { display: block; width: 100%; height: 100%; object-fit: contain; }
   .frame .badge {
     position: absolute; top: 8px; left: 8px; background: var(--gold); color: #000;
-    font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 10px; display: none;
+    font-size: 16px; font-weight: 700; padding: 2px 7px; border-radius: 10px; display: none;
   }
   .tile.top .badge { display: block; }
   .meta { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 5px; }
   .row1 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .date { font-weight: 600; color: #e6edf3; margin-right: 2px; }
   .chip {
-    font-size: 11px; padding: 1px 7px; border-radius: 10px; border: 1px solid var(--border); color: var(--muted);
+    font-size: 16px; padding: 1px 7px; border-radius: 10px; border: 1px solid var(--border); color: var(--muted);
   }
   .chip.rig  { color: var(--accent); border-color: rgba(88,166,255,0.4); }
   .chip.pal  { color: #d2a8ff; border-color: rgba(210,168,255,0.4); }
   .chip.site { color: var(--ok); border-color: rgba(63,185,80,0.4); }
   .chip.ign  { color: var(--danger); border-color: rgba(248,81,73,0.4); }
-  .row2 { color: var(--muted); font-size: 12px; }
-  .file { color: #6e7681; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip.hid  { color: #9da5ae; border-color: rgba(157,165,174,0.5); border-style: dashed; }
+  /* hidden from the gallery: still shown, dimmed */
+  .tile.hid .frame img { opacity: 0.45; }
+  .tile.hid:hover .frame img { opacity: 0.8; }
+  .chip.feat { color: var(--gold); border-color: rgba(227,179,65,0.5); }
+  .chip.stale { color: #f0883e; border-color: rgba(240,136,62,0.55); }
+  /* A fav generated from the _full (no _fav in MyWorks) */
+  .tile.gen { border-style: dashed; border-color: rgba(240,136,62,0.6); }
+  .chip.gen { color: #f0883e; border-color: rgba(240,136,62,0.55); }
+  .frame .cmp {
+    position: absolute; top: 8px; right: 8px; z-index: 2; font-size: 15px; cursor: pointer;
+    background: rgba(13,17,23,0.85); border: 1px solid var(--border); border-radius: 10px;
+    padding: 2px 9px; color: var(--muted);
+  }
+  .frame .cmp b { color: var(--text); font-weight: 600; }
+  .frame .cmp:hover { border-color: var(--accent); }
+  .delfav {
+    align-self: flex-start; font-size: 15px; cursor: pointer; background: none;
+    border: 1px solid rgba(248,81,73,0.5); color: var(--danger); border-radius: var(--radius); padding: 2px 10px;
+  }
+  .galbtn {
+    align-self: flex-start; font-size: 15px; cursor: pointer; background: none;
+    border: 1px solid var(--border); color: var(--muted); border-radius: var(--radius); padding: 2px 10px;
+  }
+  .galbtn:hover:not(:disabled) { border-color: var(--accent); color: var(--text); }
+  .galbtn:disabled { opacity: 0.5; cursor: default; }
+  .tilebtns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .flash {
+    position: fixed; left: 18px; bottom: 18px; z-index: 50; max-width: min(50vw, 700px);
+    padding: 8px 14px; border-radius: var(--radius); font-size: 16px;
+    border: 1px solid rgba(88,166,255,0.5); background: var(--raised); color: var(--text);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+  }
+  .flash.bad { border-color: var(--danger); color: var(--danger); }
+  .delask { font-size: 15px; color: var(--danger); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .delask button { font-size: 15px; cursor: pointer; border-radius: var(--radius); padding: 2px 12px; border: 1px solid var(--border); background: var(--raised); }
+  .delask button[data-del-yes] { border-color: var(--danger); color: var(--danger); }
+  /* All tab: the generated fav shown beside a real one (Compare) */
+  .cmpcell { border: 1px dashed rgba(240,136,62,0.6); border-radius: 8px; overflow: hidden; background: var(--surface); }
+  .cmpcell .frame { cursor: default; }
+  .cmpcell .meta { padding: 10px 12px; }
+  .row2 { color: var(--muted); font-size: 18px; }
+  .file { color: #b0b5bb; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .stars { display: flex; align-items: center; gap: 2px; }
   .stars button {
-    background: none; border: 0; cursor: pointer; font-size: 20px; line-height: 1; color: #3d444d; padding: 0 1px;
+    background: none; border: 0; cursor: pointer; font-size: 30px; line-height: 1; color: #3d444d; padding: 0 1px;
   }
   .stars button.lit { color: var(--gold); }
   .stars:not(.ro) button:hover { transform: scale(1.15); }
   .stars.ro button { cursor: default; }
-  .stars .st { margin-left: 8px; font-size: 11px; color: var(--muted); }
+  .stars .st { margin-left: 8px; font-size: 16px; color: var(--muted); }
   .stars .st.err { color: var(--danger); }
   .note {
-    width: 100%; min-height: 34px; resize: vertical; padding: 6px 8px; font-size: 13px;
+    width: 100%; min-height: 48px; resize: vertical; padding: 6px 8px; font-size: 20px;
     background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); outline: none;
   }
   .note:focus { border-color: var(--accent); }
@@ -177,9 +251,9 @@ $init = [
   /* All tab: one pairing (fav + full + wall) at a time */
   .grid.pairmode { display: block; }
   .pnav { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-  .pwhere { color: var(--muted); font-size: 13px; }
+  .pwhere { color: var(--muted); font-size: 20px; }
   .pwhere b { color: #e6edf3; margin-right: 8px; }
-  .pwhere code { color: var(--text); background: var(--raised); padding: 1px 6px; border-radius: 4px; font-size: 12px; }
+  .pwhere code { color: var(--text); background: var(--raised); padding: 1px 6px; border-radius: 4px; font-size: 18px; }
   .pair { display: flex; gap: 16px; align-items: flex-start; }
   .pair > * { flex: 0 0 auto; }
   .ghost { border: 1px dashed var(--border); border-radius: 8px; overflow: hidden; }
@@ -187,12 +261,14 @@ $init = [
   .chip.kind { color: #e6edf3; }
 
   .empty { padding: 60px 18px; color: var(--muted); text-align: center; grid-column: 1 / -1; }
-  .keys { padding: 0 18px 24px; color: #6e7681; font-size: 12px; }
+  .keys { padding: 0 18px 24px; color: #b0b5bb; font-size: 18px; }
   /* No pictures on screen (loading another DSO, nothing found, an error):
      hide the key help so it doesn't sit across the top of the page. */
   #grid:not(:has(.tile)) + .keys { display: none; }
+  /* Off unless the top bar's "Keys" box is ticked (or ? is pressed). */
+  body:not(.show-keys) .keys { display: none; }
   kbd {
-    font-family: inherit; font-size: 11px; padding: 0 5px; border-radius: 4px;
+    font-family: inherit; font-size: 16px; padding: 0 5px; border-radius: 4px;
     border: 1px solid var(--border); background: var(--raised); color: var(--text);
   }
 
@@ -209,8 +285,8 @@ $init = [
   .v-top { border-bottom: 1px solid var(--border); }
   .v-bot { border-top: 1px solid var(--border); }
   .v-title { font-weight: 600; color: #e6edf3; }
-  .v-info { color: var(--muted); font-size: 13px; flex: 1; min-width: 200px; }
-  .v-count { color: var(--muted); font-size: 13px; }
+  .v-info { color: var(--muted); font-size: 20px; flex: 1; min-width: 200px; }
+  .v-count { color: var(--muted); font-size: 20px; }
   .v-btn {
     background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius);
     padding: 5px 11px; cursor: pointer; color: var(--text);
@@ -222,17 +298,17 @@ $init = [
   .v-stage.zoom img { max-width: none; max-height: none; cursor: zoom-out; margin: auto; }
   .v-arrow {
     position: absolute; top: 50%; transform: translateY(-50%); z-index: 2;
-    width: 44px; height: 70px; border-radius: var(--radius); border: 0; cursor: pointer;
-    background: rgba(22,27,34,0.6); font-size: 26px; color: var(--text);
+    width: 60px; height: 96px; border-radius: var(--radius); border: 0; cursor: pointer;
+    background: rgba(22,27,34,0.6); font-size: 39px; color: var(--text);
   }
   .v-arrow:hover { background: rgba(88,166,255,0.25); }
   .v-arrow.l { left: 10px; } .v-arrow.r { right: 10px; }
   .v-stage.zoom .v-arrow { position: fixed; top: 50%; }
-  .v-bot .note { flex: 1; min-width: 240px; min-height: 34px; height: 34px; }
-  .v-loading { position: absolute; top: 10px; right: 14px; font-size: 12px; color: var(--muted); }
+  .v-bot .note { flex: 1; min-width: 240px; min-height: 48px; height: 48px; }
+  .v-loading { position: absolute; top: 10px; right: 14px; font-size: 18px; color: var(--muted); }
 
   @media (max-width: 700px) {
-    .search input { width: 200px; }
+    .search input { width: 260px; }
     .suggest { width: calc(100vw - 32px); }
   }
 </style>
@@ -253,7 +329,9 @@ $init = [
   </div>
   <nav class="types" id="types"></nav>
   <div class="opts">
-    <label title="Include IGNORE / bust sessions and images hidden in DSO Admin (h)"><input type="checkbox" id="optHid"> Show hidden</label>
+    <label title="Include session folders marked IGNORE or bust (h). Images hidden from the gallery are always shown, dimmed."><input type="checkbox" id="optHid"> Show ignored sessions</label>
+    <label title="Ticked: a star rating goes to the image's Fav, Full and Wall together. Unticked: only to the file you rate. Notes are always per file."><input type="checkbox" id="optTogether"> Rate Fav+Full+Wall together</label>
+    <label title="Show the keyboard shortcuts below the pictures (?)"><input type="checkbox" id="optKeys"> Keys</label>
     <label>Sort
       <select id="optSort">
         <option value="date">Oldest first</option>
@@ -262,7 +340,7 @@ $init = [
         <option value="gallery">Gallery order</option>
       </select>
     </label>
-    <label title="Tile size">Size <input type="range" id="optSize" min="160" max="900" step="10"></label>
+    <label id="optSizeLabel" title="Tile width">Size <input type="range" id="optSize" min="160" max="900" step="10"></label>
   </div>
 </header>
 
@@ -271,13 +349,16 @@ $init = [
   <div class="sub" id="sub"></div>
 </section>
 <div class="banner" id="banner" hidden></div>
+<div class="fix" id="fix" hidden></div>
 <div class="missing" id="missing"></div>
 <main class="grid" id="grid"></main>
+<div class="bgjob" id="bgjob" hidden></div>
+<div class="flash" id="flash" hidden></div>
 <div class="keys">
   <kbd>←</kbd> <kbd>→</kbd> DSO &nbsp; <kbd>↑</kbd> <kbd>↓</kbd> image type &nbsp; <kbd>/</kbd> search &nbsp;
-  <kbd>h</kbd> show hidden &nbsp;·&nbsp; All tab: <kbd>←</kbd> <kbd>→</kbd> image, <kbd>Shift</kbd>+arrow DSO &nbsp;·&nbsp; in the viewer:
+  <kbd>h</kbd> show ignored sessions &nbsp;·&nbsp; All tab: <kbd>←</kbd> <kbd>→</kbd> image, <kbd>Shift</kbd>+arrow DSO &nbsp;·&nbsp; in the viewer:
   <kbd>←</kbd> <kbd>→</kbd> image &nbsp; <kbd>1</kbd>–<kbd>5</kbd> rate &nbsp; <kbd>0</kbd> clear &nbsp;
-  <kbd>z</kbd> 100% &nbsp; <kbd>n</kbd> note &nbsp; <kbd>Esc</kbd> close
+  <kbd>z</kbd> 100% &nbsp; <kbd>n</kbd> note &nbsp; <kbd>Esc</kbd> close &nbsp;·&nbsp; <kbd>?</kbd> hide these keys
 </div>
 
 <div class="viewer" id="viewer" hidden>
@@ -332,6 +413,10 @@ const state = {
   vIndex: -1,
   zoom: false,
   reqId: 0,
+  jobs: [],          // background publish + sync runs: { folder, sessions: Set, deleted: [], status }
+  bgChain: Promise.resolve(),   // they run one at a time, in order
+  bgFailed: [],      // [{ job, log }] runs that failed, shown in the box until dismissed
+  bgDone: null,      // the run that just succeeded (the box shows it briefly)
 };
 
 // The All tab keeps its own sort setting, and starts in the gallery order set
@@ -355,9 +440,13 @@ async function api(params, body) {
   return j;
 }
 
-const imgUrl = (img, full) => BASE + '/img.php?' + new URLSearchParams({
-  p: state.data.project, s: img.session, f: img.file, ...(full ? { size: 'full' } : {}), ...SITE, v: img.mtime || 0,
+// gen: a real fav's generated counterpart (cut from its _full), for Compare
+const imgUrl = (img, full, gen) => BASE + '/img.php?' + new URLSearchParams({
+  p: state.data.project, s: img.session, f: img.file, ...(full ? { size: 'full' } : {}), ...(gen ? { gen: 1 } : {}),
+  ...SITE, v: img.mtime || 0,
 });
+const canCompare = img => state.local && img.type === 'fav' && !img.generated && !!img.genSource;
+const cmpLabel = img => img.showGen ? 'Real | <b>Generated</b>' : '<b>Real</b> | Generated';
 
 // ── Formatting ─────────────────────────────────────────────
 function fmtDate(iso) {
@@ -496,20 +585,44 @@ $('prevDso').addEventListener('click', () => stepDso(-1));
 $('nextDso').addEventListener('click', () => stepDso(1));
 
 // ── Options ────────────────────────────────────────────────
+// The Size slider, remembered per tab. Fav/Full/Wall/4K: the width of each
+// tile. All: the height of the pairing's three pictures (until you move it,
+// as tall as fits the window; never wider than the page).
 function applyTileSize() {
   const sizes = store.get('tile', {});
+  const s = $('optSize');
+  if (state.type === 'all') {
+    s.min = 160; s.step = 10;
+    $('optSizeLabel').title = 'Picture height';
+    sizePair();                     // sets the slider's range and value
+    return;
+  }
   const px = sizes[state.type] || TYPE_TILE[state.type] || 300;
-  $('optSize').disabled = state.type === 'all';   // a pairing is sized to fit the window
+  s.min = 160; s.max = 900; s.step = 10;
+  $('optSizeLabel').title = 'Tile width';
   document.documentElement.style.setProperty('--tile', px + 'px');
-  $('optSize').value = px;
+  s.value = px;
 }
 $('optSize').addEventListener('input', e => {
   const sizes = store.get('tile', {});
   sizes[state.type] = +e.target.value;
   store.set('tile', sizes);
-  document.documentElement.style.setProperty('--tile', e.target.value + 'px');
+  if (state.type === 'all') sizePair();
+  else document.documentElement.style.setProperty('--tile', e.target.value + 'px');
 });
 $('optHid').checked = state.showHidden;
+// Keyboard help under the pictures: off by default, remembered per browser.
+function setShowKeys(on) {
+  store.set('showKeys', on);
+  $('optKeys').checked = on;
+  document.body.classList.toggle('show-keys', on);
+}
+setShowKeys(store.get('showKeys', false));
+$('optKeys').addEventListener('change', e => setShowKeys(e.target.checked));
+// One rating for an image's Fav, Full and Wall (on by default), or per file.
+state.together = store.get('rateTogether', true);
+$('optTogether').checked = state.together;
+$('optTogether').addEventListener('change', e => { state.together = e.target.checked; store.set('rateTogether', state.together); });
 loadSort();
 $('optHid').addEventListener('change', e => { state.showHidden = e.target.checked; store.set('showHidden', state.showHidden); load(); });
 $('optSort').addEventListener('change', e => { state.sort = e.target.value; store.set(sortKey(), state.sort); render(); });
@@ -523,18 +636,148 @@ async function load() {
   $('title').textContent = d ? (d.name ? `${d.token} — ${d.name}` : d.folder) : state.folder;
   document.title = `Lightbox · ${d ? d.token : state.folder} · ${TYPE_LABEL[state.type]}`;
   $('grid').innerHTML = '<div class="empty">Loading…</div>';
+  state.inStep = null;          // another DSO (or a reload): its own check follows
+  state.inStepLog = null;
+  $('fix').hidden = true;
   try {
     const data = await api({ action: 'images', project: state.folder, type: state.type,
                              hidden: state.showHidden ? 1 : 0 });
     if (id !== state.reqId) return;
     state.data = data;
     render();
+    checkInStep();
   } catch (err) {
     if (id !== state.reqId) return;
     state.data = null;
     $('grid').innerHTML = `<div class="empty">${esc(err.message)}</div>`;
     $('sub').textContent = ''; $('missing').textContent = '';
   }
+}
+
+// ── MyWorks vs website / gallery (local only) ──────────────
+// Renders renamed or re-rendered in MyWorks that publish_images and the
+// gallery sync haven't caught up with, and a button that runs both for
+// this DSO (api.php action=fix).
+let stepSeq = 0;
+state.inStep = null;      // this DSO's last action=status answer
+state.inStepLog = null;   // what "Publish and sync now" did, shown once
+
+const imgKey = (session, name) => (session + '/' + name).toLowerCase();
+
+// This DSO's out-of-step images, keyed by session/MyWorks name.
+function inStepIndex() {
+  const idx = new Map(), st = state.inStep;
+  if (!st) return idx;
+  for (const u of st.unpublished) idx.set(imgKey(u.session, u.base), { kind: u.webName ? 'renamed' : u.what, u });
+  for (const u of st.unsynced) idx.set(imgKey(u.session, u.base), { kind: 'unsynced', u });
+  return idx;
+}
+
+// Tag for a tile whose image is out of step ('' when it's fine).
+function stepChip(img) {
+  const e = inStepIndex().get(imgKey(img.session, img.name || img.base));
+  if (!e || busySessions(state.folder).has(img.session.toLowerCase())) return '';
+  const [label, tip] = ({
+    renamed:  ['web name differs', `Renamed in MyWorks; the web image is still ${e.u.webName}`],
+    missing:  ['not on web', 'No web image yet'],
+    both:     ['not on web', 'No web image yet, or the MyWorks image is newer'],
+    outdated: ['newer than web', 'The MyWorks image is newer than its web image'],
+    unsynced: ['database entry stale', `The web image matches, but the database entry still points to ${e.u.entryName}, which is no longer on the web`],
+  })[e.kind] || ['out of step', ''];
+  return `<span class="chip stale" title="${esc(tip)}">${label}</span>`;
+}
+
+async function checkInStep(log) {
+  const box = $('fix');
+  const seq = ++stepSeq;              // only the latest check gets to draw
+  if (!state.local || !state.folder) { state.inStep = null; box.hidden = true; return; }
+  const folder = state.folder;
+  let st;
+  try { st = await api({ action: 'status', project: folder }); }
+  catch { if (seq === stepSeq) { state.inStep = null; box.hidden = true; } return; }
+  if (seq !== stepSeq || folder !== state.folder) return;
+  state.inStep = st;
+  state.inStepLog = log || null;
+  if (st.unpublished.length || st.unsynced.length) render();   // redraw so the tiles get their tags
+  else renderInStep();
+}
+
+// The notice under the heading. It only talks about the images on screen:
+// the pairing in the All tab, the tiles on the other tabs.
+function renderInStep() {
+  const box = $('fix');
+  const st = state.inStep || { unpublished: [], unsynced: [], duplicates: [], canFix: false };
+  const log = state.inStepLog;
+  if (!state.data) { box.hidden = true; return; }
+  const busy = busySessions(state.folder);   // being published in the background: not out of step
+  const pair = state.data.type === 'all' ? state.pairs[state.pIndex] : null;
+  const onScreen = new Set(state.data.type === 'all'
+    ? (pair ? [imgKey(pair.session, pair.name)] : [])
+    : state.view.map(i => imgKey(i.session, i.name || i.base)));
+  const shown = u => onScreen.has(imgKey(u.session, u.base)) && !busy.has(u.session.toLowerCase());
+  const names = new Set([...onScreen].map(k => k.slice(k.indexOf('/') + 1)));
+  const items = [];
+  const sessions = new Set();         // what the button publishes
+  const mine = u => `MyWorks image <code>${esc(u.base)}</code> <small>(${esc(u.session)})</small>`;
+  for (const u of st.unpublished.filter(shown)) {
+    sessions.add(u.session);
+    if (u.webName) {
+      items.push(`${mine(u)}: renamed in MyWorks -- the web image is still <code>${esc(u.webName)}</code>`);
+    } else {
+      items.push(`${mine(u)}: ${u.what === 'outdated' ? 'newer than its web image' : 'no web image yet'}`);
+    }
+  }
+  for (const u of st.unsynced.filter(shown)) {
+    sessions.add(u.session);
+    items.push(`${mine(u)}: its web image matches, but the database entry still points to <code>${esc(u.entryName)}</code>, which is no longer on the web`);
+  }
+  const dups = st.duplicates.filter(d => names.has(d.File.replace(/_(fav|full)\.jpe?g$/i, ''))).map(d => `<code>${esc(d.File)}</code> is in more than one session (${d.Sessions.map(esc).join(', ')}), so it can't be published -- rename one`);
+  if (!items.length && !dups.length && !log) { box.hidden = true; return; }
+
+  const d = byFolder(state.folder);
+  let html = '';
+  if (items.length) {
+    const cmds = [...sessions].map(s => `publish_images "${state.folder}\\${s}" -a`);
+    html += `<b>${items.length === 1 ? 'This MyWorks image is' : items.length + ' of these MyWorks images are'} out of step with the web:</b><ul>${items.map(i => `<li>${i}</li>`).join('')}</ul>`;
+    html += st.canFix
+      ? `<button class="fix-btn" id="fixBtn">Publish and sync now</button><span class="fix-note">runs ${cmds.map(esc).join(', ')}, then syncs the database entries for ${esc(d ? d.token : state.folder)}</span>`
+      : `<span class="fix-note">Run ${cmds.map(esc).join(', ')}, then sync_gallery.cmd ${esc(d ? d.token : state.folder)} -a.</span>`;
+    state.fixSessions = [...sessions];
+  } else if (log) {
+    html += log.ok ? '<b>✓ The web images and the database entries are in step with MyWorks.</b>' : '';
+  }
+  if (dups.length) html += `<ul>${dups.map(x => `<li>${x}</li>`).join('')}</ul>`;
+  if (log) {
+    if (log.error) html += `<div class="fix-err">${esc(log.error)}</div>`;
+    if (log.syncError) html += `<div class="fix-err">${esc(log.syncError)}</div>`;
+    const text = [log.publish ? 'publish_images:\n' + log.publish : '',
+                  log.sync && log.sync.length ? 'Database sync:\n' + log.sync.join('\n') : ''].filter(Boolean).join('\n\n');
+    if (text) html += `<details${log.ok ? '' : ' open'}><summary>What was done</summary><pre>${esc(text)}</pre></details>`;
+  }
+  box.innerHTML = html;
+  box.hidden = false;
+  const btn = $('fixBtn');
+  if (btn) btn.addEventListener('click', fixInStep);
+}
+
+async function fixInStep() {
+  const btn = $('fixBtn');
+  const folder = state.folder;
+  btn.disabled = true;
+  if (state.jobs.length) {            // never two publish_images runs at once
+    btn.textContent = 'Waiting for the background publish…';
+    await state.bgChain;
+  }
+  btn.textContent = 'Publishing and syncing…';
+  let log;
+  try { log = await api({ action: 'fix' }, { project: folder, sessions: state.fixSessions || [] }); }
+  catch (err) { log = { ok: false, error: err.message }; }
+  if (folder !== state.folder) return;
+  // Reload the DSO list (counts) and this DSO's images, then show what was done
+  // (checkInStep(log) is the latest check, so it wins over the one load() starts).
+  try { state.dsos = (await api({ action: 'dsos' })).dsos; } catch {}
+  await load();
+  checkInStep(log);
 }
 
 function sortedImages() {
@@ -560,7 +803,7 @@ function render() {
   $('sub').innerHTML = `<code>${esc(data.project)}</code> &nbsp; ${data.sessions.length} session${data.sessions.length === 1 ? '' : 's'}, ${withImg} with ${all ? '' : 'a '}${esc(suffix)}`;
   const missing = data.sessions.filter(s => s.count === 0);
   $('missing').innerHTML = missing.length
-    ? 'No ' + esc(suffix) + ' in: ' + missing.map(s => `<span>${esc(s.session)}${s.ignored ? ' (ignored)' : ''}${s.hidden ? ` (${s.hidden} hidden)` : ''}</span>`).join(', ')
+    ? 'No ' + esc(suffix) + ' in: ' + missing.map(s => `<span>${esc(s.session)}${s.ignored ? ' (ignored)' : ''}</span>`).join(', ')
     : '';
 
   $('grid').classList.toggle('pairmode', all);
@@ -568,10 +811,12 @@ function render() {
   const best = bestRating();
   if (!state.view.length) {
     $('grid').innerHTML = `<div class="empty">No ${all ? '' : esc(suffix) + ' '}images for this DSO.</div>`;
+    renderInStep();
     return;
   }
   if (all) { renderPair(); return; }
   $('grid').innerHTML = state.view.map((img, i) => tileHtml(img, i, best, `aspect-ratio:${TYPE_RATIO[data.type]}`)).join('');
+  renderInStep();
 }
 
 // Best rating on the page (its tiles get the gold border). Not used in the
@@ -587,7 +832,7 @@ function buildPairs() {
   const map = new Map();
   for (const img of state.data.images) {
     const key = img.session + '/' + img.base;
-    if (!map.has(key)) map.set(key, { key, session: img.session, base: img.base, date: img.date, order: img.order });
+    if (!map.has(key)) map.set(key, { key, session: img.session, base: img.base, name: img.name || img.base, date: img.date, order: img.order });
     map.get(key)[img.type] = img;
   }
   const pairs = [...map.values()];
@@ -615,27 +860,49 @@ function renderPair() {
   const p = state.pairs[state.pIndex];
   const n = state.pairs.length;
   const btn = (d, ch, tip) => n > 1 ? `<button class="navbtn" data-pstep="${d}" title="${tip}">${ch}</button>` : '';
-  const cells = PAIR_TYPES.map(t => p[t]
-    ? tileHtml(p[t], state.view.indexOf(p[t]), 0, `aspect-ratio:${pairRatio(p, t)}`)
-    : `<div class="ghost"><div class="frame" style="aspect-ratio:${pairRatio(p, t)}">no _${t}</div></div>`).join('');
+  // Compare: the fav generated from the _full, next to the real one
+  const cmp = p.fav && canCompare(p.fav);
+  const showCmp = cmp && state.pairCompare;
+  const cells = [], ratios = [];
+  for (const t of PAIR_TYPES) {
+    ratios.push(pairRatio(p, t));
+    cells.push(p[t]
+      ? tileHtml(p[t], state.view.indexOf(p[t]), 0, `aspect-ratio:${pairRatio(p, t)}`)
+      : `<div class="ghost"><div class="frame" style="aspect-ratio:${pairRatio(p, t)}">no _${t}</div></div>`);
+    if (t === 'fav' && showCmp) {
+      const r = p.fav.genWidth && p.fav.genHeight ? p.fav.genWidth / p.fav.genHeight : 0.8;
+      ratios.push(r);
+      cells.push(`<div class="cmpcell"><div class="frame" style="aspect-ratio:${r}"><img src="${esc(imgUrl(p.fav, false, true))}" alt=""></div>
+        <div class="meta"><span class="chip gen" title="What publish_images would make from the _full if there were no _fav: 4:5, equal amounts off the top and bottom">generated fav, for comparison</span></div></div>`);
+    }
+  }
+  state.pairRatios = ratios;
   $('grid').innerHTML = `
     <div class="pnav">
       ${btn(-1, '‹', 'Previous image (←)')}
-      <span class="pwhere"><b>${state.pIndex + 1} / ${n}</b> ${esc(fmtDate(p.date))} &nbsp; <code>${esc(p.session)}</code> &nbsp; ${esc(p.base)}</span>
+      <span class="pwhere"><b>${state.pIndex + 1} / ${n}</b> ${esc(fmtDate(p.date))} &nbsp; <code>${esc(p.session)}</code> &nbsp; ${esc(p.name)}</span>
       ${btn(1, '›', 'Next image (→)')}
+      ${cmp ? `<button class="v-btn" data-pcmp>${showCmp ? 'Hide the generated fav' : 'Compare with generated fav'}</button>` : ''}
+      ${galleryBtn(PAIR_TYPES.map(t => p[t]).find(Boolean))}
     </div>
-    <div class="pair">${cells}</div>`;
+    <div class="pair">${cells.join('')}</div>`;
   sizePair();
+  renderInStep();               // the notice follows the pairing on screen
 }
 
 // Give the three the same picture height, as tall as fits the window and the page width.
 function sizePair() {
   if (!state.data || state.data.type !== 'all' || !state.pairs.length) return;
   const p = state.pairs[state.pIndex];
-  const ratios = PAIR_TYPES.map(t => pairRatio(p, t));
-  const availW = $('grid').clientWidth - 36 - 32 - 6;      // grid padding, two gaps, borders
-  const availH = Math.max(240, window.innerHeight - 350);  // top bar, heading, arrows, stars and note
-  const h = Math.min(availH, availW / ratios.reduce((a, b) => a + b, 0));
+  const ratios = state.pairRatios || PAIR_TYPES.map(t => pairRatio(p, t));
+  const availW = $('grid').clientWidth - 36 - 16 * (ratios.length - 1) - 2 * ratios.length;   // padding, gaps, borders
+  const availH = Math.max(240, window.innerHeight - 470);  // top bar, heading, arrows, stars and note
+  const maxH = Math.max(160, Math.floor(availW / ratios.reduce((a, b) => a + b, 0)));   // as wide as the page
+  const chosen = store.get('tile', {}).all;                // the Size slider, once moved
+  const h = Math.min(maxH, chosen || availH);
+  const s = $('optSize');
+  s.max = maxH;
+  s.value = Math.round(h);
   [...$('grid').querySelectorAll('.pair > *')].forEach((el, k) => { el.style.width = Math.floor(h * ratios[k]) + 'px'; });
 }
 window.addEventListener('resize', sizePair);
@@ -650,33 +917,101 @@ function stepPair(delta) {
 function tileHtml(img, i, best, frameStyle) {
   const data = state.data, ro = !!data.ratingsError;
   return `
-    <article class="tile ${best && img.rating === best ? 'top' : ''}" data-i="${i}">
+    <article class="tile ${best && img.rating === best ? 'top' : ''} ${img.generated ? 'gen' : ''} ${img.hidden ? 'hid' : ''}" data-i="${i}">
       <div class="frame" style="${frameStyle}">
         <span class="badge">★ Best</span>
-        <img loading="lazy" src="${esc(imgUrl(img))}" alt="${esc(img.file)}">
+        ${canCompare(img) && data.type !== 'all' ? `<button class="cmp" data-cmp title="Switch between this _fav and the fav publish_images would make from the _full">${cmpLabel(img)}</button>` : ''}
+        <img loading="lazy" src="${esc(imgUrl(img, false, img.showGen))}" alt="${esc(img.file)}">
       </div>
       <div class="meta">
         <div class="row1">
           ${data.type === 'all' ? `<span class="chip kind">${TYPE_LABEL[img.type]}</span>` : ''}
           <span class="date">${esc(fmtDate(img.date))}</span>
+          ${img.featured ? `<span class="chip feat" title="The featured image in the gallery (set in DSO Admin)">featured</span>` : ''}
+          ${img.generated ? `<span class="chip gen" title="${img.type === 'wall'
+            ? 'No _wall in MyWorks: made from the _full, turned to landscape by the _cw_ / _fw_ rule. Put a hand-made _wall in the session folder when the rule gets it wrong.'
+            : 'No _fav in MyWorks: cut from the _full, 4:5 with equal amounts off the top and bottom -- what the gallery shows and downloads'}">generated</span>` : ''}
+          ${stepChip(img)}
           ${img.rig ? `<span class="chip rig">${esc(img.rig)}</span>` : ''}
           ${img.mosaic ? `<span class="chip">mosaic</span>` : ''}
           ${img.palette ? `<span class="chip pal">${esc(img.palette)}</span>` : ''}
           ${img.rotate ? `<span class="chip" title="Made from the _full, turned ${img.rotate > 0 ? 'clockwise (_cw_)' : 'counterclockwise'}${img.flip ? ' and flipped (_fw_)' : ''}">${img.rotate > 0 ? '↻ CW' : '↺ CCW'}${img.flip ? ' ⇋' : ''}</span>` : ''}
           ${img.onSite && !state.hosted ? `<span class="chip site" title="${data.type === 'wall' ? 'Its _full is' : 'Same file name is'} in public/images">on site</span>` : ''}
           ${img.ignored ? `<span class="chip ign">ignored</span>` : ''}
-          ${img.hidden ? `<span class="chip ign" title="Hidden in DSO Admin (GalleryImages.IsHidden)">hidden</span>` : ''}
+          ${img.hidden ? `<span class="chip hid" title="Not shown in the public gallery (hidden here or in DSO Admin). Its Fav, Full and Wall are one gallery image.">hidden from gallery</span>` : ''}
         </div>
         <div class="row2">${[
           img.frames ? `${img.frames} × ${img.exposure}s` : '',
           fmtMinutes(img.minutes), aspect(img.width, img.height), fmtBytes(img.bytes),
         ].filter(Boolean).map(esc).join(' · ')}</div>
-        <div class="file" title="${esc(img.session + '\\' + (img.source || img.file))}">${esc(img.source || img.file)}</div>
+        <div class="file" title="${esc(img.session + '\\' + (img.source || img.file))}">${img.generated ? 'made from ' : ''}${esc(img.source || img.file)}</div>
+        <div class="tilebtns">
+          ${data.type !== 'all' ? galleryBtn(img) : ''}
+          ${state.local && img.type === 'fav' && !img.generated ? `<button class="delfav" data-del title="Delete this _fav from MyWorks; the fav generated from the _full takes its place">Delete fav</button>` : ''}
+        </div>
         ${starsHtml(img.rating, ro)}
         <textarea class="note" rows="1" placeholder="Note…" ${ro ? 'readonly' : ''}>${esc(img.note)}</textarea>
       </div>
     </article>`;
 }
+
+// Hide from / show in the public gallery. It acts on the database entry, so
+// the image's Fav, Full and Wall change together. The All tab has one for
+// the pairing (in the arrows bar), the other tabs one per tile.
+function galleryBtn(img) {
+  if (!img) return '';
+  if (!img.entryId) {
+    return `<button class="galbtn" disabled title="No database entry yet -- publish it (and sync) first">Hide from gallery</button>`;
+  }
+  return img.hidden
+    ? `<button class="galbtn" data-gal="show" data-gid="${img.entryId}" title="Show it in the public gallery again (at the end of the DSO's images)">Show in gallery</button>`
+    : `<button class="galbtn" data-gal="hide" data-gid="${img.entryId}" title="Leave it out of the public gallery. It stays in MyWorks, on the web and here (dimmed); its caption and settings are kept.">Hide from gallery</button>`;
+}
+
+const ADMIN = BASE.replace(/\/lightbox$/, '') + '/admin';
+
+async function setGalleryHidden(gid, hide, btn) {
+  if (btn) { btn.disabled = true; btn.textContent = hide ? 'Hiding…' : 'Showing…'; }
+  const project = state.data.project;
+  let r;
+  try {
+    const res = await fetch(ADMIN + '/api_gallery_image.php', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ GalleryImageID: gid, action: hide ? 'hide' : 'unhide' }),
+    });
+    r = await res.json().catch(() => ({ error: 'Bad response (' + res.status + ')' }));
+    if (!res.ok || r.error) throw new Error(r.error || ('HTTP ' + res.status));
+  } catch (err) {
+    flash(`Couldn't ${hide ? 'hide' : 'show'} it: ${esc(err.message)}`, true);
+    if (state.data && state.data.project === project) render();
+    return;
+  }
+  if (!state.data || state.data.project !== project) return;
+  // The DSO's entries as they are now: hidden, featured and gallery order.
+  const rows = new Map(r.images.map((x, k) => [x.GalleryImageID, { ...x, pos: k }]));
+  for (const img of state.data.images) {
+    const x = rows.get(img.entryId);
+    if (!x) continue;
+    img.hidden = !!x.IsHidden;
+    img.featured = !!x.IsFeature;
+    img.order = x.pos;
+  }
+  render();
+  refreshViewerMeta();
+  const name = (state.data.images.find(i => i.entryId === gid) || {}).name || '';
+  flash(`${hide ? 'Hidden from' : 'Shown in'} the gallery: <code>${esc(name)}</code>`
+        + (r.promoted ? ` -- <code>${esc(r.promoted)}</code> is now the featured image` : ''));
+}
+
+function flash(html, bad) {
+  const el = $('flash');
+  clearTimeout(state.flashTimer);
+  el.className = 'flash' + (bad ? ' bad' : '');
+  el.innerHTML = html;
+  el.hidden = false;
+  state.flashTimer = setTimeout(() => { el.hidden = true; }, bad ? 10000 : 6000);
+}
+$('flash').addEventListener('click', () => { $('flash').hidden = true; });
 
 function starsHtml(rating, ro) {
   let h = `<div class="stars ${ro ? 'ro' : ''}">`;
@@ -687,12 +1022,26 @@ function starsHtml(rating, ro) {
 // ── Saving ratings & notes ─────────────────────────────────
 const noteTimers = new Map();
 
-async function save(img, statusEl) {
+// together: the rating also goes to the image's other Fav / Full / Wall
+// (only when the "Rate Fav+Full+Wall together" box is ticked, and only
+// for a rating -- a note is always just this file's).
+async function save(img, statusEl, together = false) {
   if (state.data.ratingsError) return;
-  const body = { project: state.data.project, session: img.session, file: img.file, rating: img.rating ?? null, note: img.note || '' };
+  together = together && state.together && PAIR_TYPES.includes(img.type);
+  const body = { project: state.data.project, session: img.session, file: img.file, rating: img.rating ?? null,
+                 note: img.note || '', together };
   if (statusEl) { statusEl.className = 'st'; statusEl.textContent = 'saving…'; }
   try {
-    await api({ action: 'rate' }, body);
+    const res = await api({ action: 'rate' }, body);
+    if (together && res.files) {
+      // the other files of the image on this page take the same rating
+      const rated = new Set(res.files.map(f => f.toLowerCase()));
+      for (const o of state.data.images) {
+        if (o !== img && o.session === img.session && rated.has(o.file.toLowerCase())) o.rating = img.rating ?? null;
+      }
+      refreshTile();
+      refreshViewerMeta();
+    }
     if (statusEl) { statusEl.textContent = 'saved'; setTimeout(() => { if (statusEl.textContent === 'saved') statusEl.textContent = ''; }, 1500); }
   } catch (err) {
     if (statusEl) { statusEl.className = 'st err'; statusEl.textContent = err.message; }
@@ -705,7 +1054,7 @@ function setRating(img, n) {
   refreshTile(i);
   refreshViewerMeta();
   const tile = $('grid').querySelector(`.tile[data-i="${i}"]`);
-  save(img, (state.vIndex === i && !$('viewer').hidden) ? $('vStars').querySelector('.st') : tile?.querySelector('.st'));
+  save(img, (state.vIndex === i && !$('viewer').hidden) ? $('vStars').querySelector('.st') : tile?.querySelector('.st'), true);
 }
 
 function setNote(img, text, statusEl) {
@@ -728,9 +1077,21 @@ function refreshTile(i) {
 $('grid').addEventListener('click', e => {
   const ps = e.target.closest('[data-pstep]');
   if (ps) { stepPair(+ps.dataset.pstep); return; }
+  if (e.target.closest('[data-pcmp]')) { state.pairCompare = !state.pairCompare; renderPair(); return; }
+  const gal = e.target.closest('[data-gal]');
+  if (gal) { setGalleryHidden(+gal.dataset.gid, gal.dataset.gal === 'hide', gal); return; }
   const tile = e.target.closest('.tile');
   if (!tile) return;
   const img = state.view[+tile.dataset.i];
+  if (e.target.closest('[data-cmp]')) {            // Fav tab: real <-> generated in the same frame
+    img.showGen = !img.showGen;
+    tile.querySelector('.frame img').src = imgUrl(img, false, img.showGen);
+    tile.querySelector('[data-cmp]').innerHTML = cmpLabel(img);
+    return;
+  }
+  if (e.target.closest('[data-del]')) { askDeleteFav(tile, img); return; }
+  if (e.target.closest('[data-del-no]')) { render(); return; }
+  if (e.target.closest('[data-del-yes]')) { deleteFav(tile, img); return; }
   const star = e.target.closest('.stars button');
   if (star) { if (!state.data.ratingsError) setRating(img, +star.dataset.n); return; }
   if (e.target.closest('.frame')) openViewer(+tile.dataset.i);
@@ -739,6 +1100,123 @@ $('grid').addEventListener('input', e => {
   if (!e.target.classList.contains('note')) return;
   const tile = e.target.closest('.tile');
   setNote(state.view[+tile.dataset.i], e.target.value, tile.querySelector('.st'));
+});
+
+// ── Deleting a fav (local only) ────────────────────────────
+function askDeleteFav(tile, img) {
+  const b = tile.querySelector('[data-del]');
+  const ask = document.createElement('div');
+  ask.className = 'delask';
+  ask.innerHTML = `Delete <code>${esc(img.file)}</code> from MyWorks? <button data-del-yes>Yes</button><button data-del-no>No</button>`;
+  b.replaceWith(ask);
+}
+
+// Deletes the _fav (api.php action=deletefav, quick); the image comes back at
+// once as its generated fav. Publishing the session and syncing the database
+// entries then runs in the background (queueFix), so you can carry on.
+async function deleteFav(tile, img) {
+  const ask = tile.querySelector('.delask');
+  if (ask) ask.textContent = 'Deleting…';
+  const folder = state.folder;
+  let r;
+  try { r = await api({ action: 'deletefav' }, { project: folder, session: img.session, file: img.file }); }
+  catch (err) {
+    if (ask) ask.innerHTML = `<span style="color:var(--danger)">${esc(err.message)}</span> <button data-del-no>OK</button>`;
+    return;
+  }
+  // An ignored session has nothing on the website, so there's nothing to publish.
+  if (!img.ignored) queueFix(folder, img.session, r.deleted);
+  if (folder === state.folder) await load();
+}
+
+// ── Background publish + sync ──────────────────────────────
+// One publish_images run at a time. Deletes made while a run is waiting its
+// turn join it, so several deletes in one DSO publish once. A run that has
+// started keeps going on the PC even if the page is closed or reloaded.
+const dsoToken = folder => { const d = byFolder(folder); return d ? d.token : folder; };
+
+function busySessions(folder) {
+  const s = new Set();
+  for (const j of state.jobs) if (j.folder === folder) for (const x of j.sessions) s.add(x.toLowerCase());
+  return s;
+}
+
+function queueFix(folder, session, deleted) {
+  let job = state.jobs.find(j => j.folder === folder && j.status === 'waiting');
+  if (!job) {
+    job = { folder, sessions: new Set(), deleted: [], status: 'waiting' };
+    state.jobs.push(job);
+    state.bgChain = state.bgChain.then(() => runJob(job));
+  }
+  job.sessions.add(session);
+  if (deleted) job.deleted.push(deleted);
+  showJobs();
+}
+
+async function runJob(job) {
+  job.status = 'running';
+  showJobs();
+  let log;
+  try { log = await api({ action: 'fix' }, { project: job.folder, sessions: [...job.sessions] }); }
+  catch (err) { log = { ok: false, error: err.message }; }
+  state.jobs = state.jobs.filter(j => j !== job);
+  if (!log.ok) state.bgFailed.push({ job, log });   // stays in the box until dismissed
+  else state.bgDone = job;
+  if (job.folder === state.folder) {
+    state.inStep = null;              // the old answer predates the publish; a fresh one follows
+    checkInStep();
+  }
+  showJobs();
+}
+
+const jobWhat = job => `${esc(dsoToken(job.folder))} ${[...job.sessions].map(esc).join(', ')}`;
+const jobDeleted = job => job.deleted.length === 1 ? `<code>${esc(job.deleted[0])}</code>`
+  : job.deleted.length ? `${job.deleted.length} favs` : '';
+
+// The box at the bottom right: the run in progress, then how it ended. A
+// success fades after a few seconds; a failure stays, and clicking it shows
+// what went wrong. It never touches the notice under the heading, so it is
+// the same whichever image or DSO is on screen.
+function showJobs() {
+  const el = $('bgjob');
+  const run = state.jobs.find(j => j.status === 'running');
+  const waiting = state.jobs.filter(j => j.status === 'waiting').length;
+  clearTimeout(state.bgTimer);
+  let html = '', cls = 'bgjob';
+  if (run) {
+    const del = jobDeleted(run);
+    html = `${del ? `Deleted ${del} -- p` : 'P'}ublishing ${jobWhat(run)} and syncing in the background…`
+         + (waiting ? ` (${waiting} more waiting)` : '');
+  } else if (state.bgFailed.length) {
+    cls += ' bad';
+    const f = state.bgFailed[state.bgFailed.length - 1];
+    const more = state.bgFailed.length > 1 ? ` (+${state.bgFailed.length - 1} earlier)` : '';
+    const text = [f.log.publish ? 'publish_images:\n' + f.log.publish : '',
+                  f.log.sync && f.log.sync.length ? 'Database sync:\n' + f.log.sync.join('\n') : ''].filter(Boolean).join('\n\n');
+    html = `<span class="bghead" data-bgmore>✗ Publishing ${jobWhat(f.job)} failed${more} -- ${f.open ? 'hide' : 'click for'} details</span>`
+         + `<button class="bgclose" data-bgclose title="Dismiss">✕</button>`
+         + (f.open ? `<div class="bgdetail">${[f.log.error, f.log.syncError].filter(Boolean).map(m => `<div>${esc(m)}</div>`).join('')}`
+                     + (text ? `<pre>${esc(text)}</pre>` : '') + '</div>' : '');
+  } else if (state.bgDone) {
+    cls += ' ok';
+    html = `✓ ${jobWhat(state.bgDone)} published and synced`;
+    state.bgDone = null;
+    state.bgTimer = setTimeout(() => { $('bgjob').hidden = true; }, 6000);
+  }
+  el.className = cls;
+  el.innerHTML = html;
+  el.hidden = !html;
+  if (state.data) renderInStep();     // the busy sessions' tags come back (or go)
+}
+
+$('bgjob').addEventListener('click', e => {
+  const f = state.bgFailed[state.bgFailed.length - 1];
+  if (e.target.closest('[data-bgclose]')) { if (f) state.bgFailed.pop(); showJobs(); return; }
+  if (f && e.target.closest('[data-bgmore]')) { f.open = !f.open; showJobs(); }
+});
+// A run still waiting its turn only lives in this page.
+window.addEventListener('beforeunload', e => {
+  if (state.jobs.some(j => j.status === 'waiting')) { e.preventDefault(); e.returnValue = ''; }
 });
 
 // ── Viewer ─────────────────────────────────────────────────
@@ -781,7 +1259,9 @@ function showViewerImage() {
   $('vOpen').href = imgUrl(img, true);
   const d = byFolder(state.folder);
   $('vTitle').textContent = `${d ? d.token : ''} · ${fmtDate(img.date)}`;
-  $('vInfo').textContent = [state.data.type === 'all' ? TYPE_LABEL[img.type] : '', img.rig, img.palette, img.frames ? `${img.frames} × ${img.exposure}s` : '',
+  $('vInfo').textContent = [state.data.type === 'all' ? TYPE_LABEL[img.type] : '', img.featured ? 'featured' : '',
+                            img.hidden ? 'hidden from gallery' : '',
+                            img.generated ? 'generated from the _full' : '', img.rig, img.palette, img.frames ? `${img.frames} × ${img.exposure}s` : '',
                             fmtMinutes(img.minutes), aspect(img.width, img.height), img.source || img.file,
                             img.rotate ? (img.rotate > 0 ? 'turned CW' : 'turned CCW') + (img.flip ? ', flipped' : '') : ''].filter(Boolean).join(' · ');
   $('vCount').textContent = `${state.vIndex + 1} / ${state.view.length}`;
@@ -885,6 +1365,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'ArrowDown') stepType(1);
   else if (e.key === '/') $('q').focus();
   else if (e.key === 'h') $('optHid').click();
+  else if (e.key === '?') setShowKeys(!$('optKeys').checked);
   else return;
   e.preventDefault();
 });
@@ -896,6 +1377,7 @@ document.addEventListener('keydown', e => {
     const first = await api({ action: 'dsos' });
     state.dsos = first.dsos;
     state.hosted = !!first.hosted;
+    state.local = !!first.canLocal && !state.hosted;   // MyWorks is here: the out-of-step check can run
     const m = $('mode');
     m.hidden = false;
     m.textContent = state.hosted ? 'Published images' : 'MyWorks sessions';

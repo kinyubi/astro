@@ -9,9 +9,9 @@
  * Images within a card: featured first, then SortOrder, then GalleryImageID.
  * Hidden images (GalleryImages.IsHidden) are left out.
  *
- * Only the plain _full and _fav variants (plus thumbs) are used -- the
- * overlay annotation is drawn in the browser, so annotated/wall/4k files
- * are ignored. Image URLs are relative to /slideshow/ ("../images/...").
+ * The plain _full and _fav variants (plus thumbs) are used -- the overlay
+ * annotation is drawn in the browser -- along with a hand-made wall
+ * (full/<base>_wall.jpg) and the 4K wallpaper when there is one. Image URLs are relative to /slideshow/ ("../images/...").
  *
  * An image's 'title' is its custom caption title (titles.py; the
  * GalleryImageTitles view picks the image's own, else its session's, else
@@ -149,8 +149,11 @@ function ss_load_cards(): array
                 'thumb'       => "$imgUrl/thumbs/{$bn}_thumb.jpg",
                 'hasFull'     => is_file("$imgRoot/full/{$bn}_full.jpg"),
                 'hasFav'      => is_file("$imgRoot/fav/{$bn}_fav.jpg"),
-                // 4K wallpaper (publish_images.py -k), offered as a download
+                // 4K wallpaper (publish_images.py), offered as a download
                 'wall4k'      => $wall ? "$imgUrl/wall4k/{$bn}_4k.jpg" : null,
+                // Hand-made wall (MyWorks <base>_wall.jpg, published to full/):
+                // shown on landscape screens and used for landscape downloads
+                'wall'        => is_file("$imgRoot/full/{$bn}_wall.jpg") ? "$imgUrl/full/{$bn}_wall.jpg" : null,
                 'fullPortrait' => $fullPortrait,
             ];
         }

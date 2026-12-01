@@ -9,8 +9,8 @@
 // so the button and the script can never disagree.
 //
 // The image is the _full. A gallery row exists for every
-// public/images/full/<dsokey>_..._full.jpg (publish_images.py always puts
-// a fav beside it, making one from the _full when a session has none):
+// public/images/full/<dsokey>_..._full.jpg (a web fav exists only when
+// MyWorks has a real _fav; otherwise the gallery cuts it from the _full):
 //
 //   1. Scan public/images/full/ for <dsokey_lower>_*_full.jpg.
 //   2. BaseName = file name minus _full.jpg.
@@ -874,24 +874,17 @@ function gallery_unpublished(?string $only_dso = null): array {
             }
             if ($dup) continue;     // listed under duplicates; publish_images.py won't copy it
 
-            if (!empty($info['fav'])) {
-                $dest = "$web/fav/{$base}_fav.jpg";
-                // A web fav made from the _full carries the _full's timestamp;
-                // the real _fav replaces it on the next publish.
-                if (!empty($info['full']) && is_file($dest)
-                    && filemtime($dest) === filemtime($info['full'])
-                    && filemtime($info['fav']) <= filemtime($dest)) {
-                    $out['outdated'][] = ['Project' => $project, 'SessionDir' => $s,
-                        'File' => basename($info['fav']), 'Web' => "fav/{$base}_fav.jpg",
-                        'Note' => 'web fav was made from the _full'];
-                } else {
-                    $check($info['fav'], "fav/{$base}_fav.jpg");
-                }
-            }
+            // One web file per MyWorks file: a web fav only for a real _fav.
+            if (!empty($info['fav']))  $check($info['fav'], "fav/{$base}_fav.jpg");
+            if (!empty($info['full'])) $check($info['full'], "full/{$base}_full.jpg");
+            // A hand-made wall (not one the old make_wall.py wrote) goes to full/ too.
             if (!empty($info['full'])) {
-                $check($info['full'], "full/{$base}_full.jpg");
-                if (empty($info['fav'])) {
-                    $check($info['full'], "fav/{$base}_fav.jpg", 'fav to be made from the _full');
+                foreach (['jpg', 'jpeg', 'JPG', 'JPEG'] as $ext) {
+                    $w = $sp . DIRECTORY_SEPARATOR . "{$base}_wall.$ext";
+                    if (!is_file($w)) continue;
+                    $head = (string)@file_get_contents($w, false, null, 0, 65536);
+                    if (!str_contains($head, 'make_wall:')) $check($w, "full/{$base}_wall.jpg");
+                    break;
                 }
             }
         }

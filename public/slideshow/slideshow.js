@@ -4,7 +4,8 @@
  * Plays every visible gallery image's plain _full file in the hand-ranked
  * gallery order, with the overlay drawn on top (overlay.js). On a landscape
  * screen the portrait image is rotated 90 degrees to fill it (and flipped
- * left to right too when its name has "_fw_").
+ * left to right too when its name has "_fw_"). An image with a hand-made
+ * wall (im.wall) shows the wall on a landscape screen instead.
  *
  * By default only each card's featured image is shown; the star button (or
  * A) switches to every image. The choice is remembered.
@@ -40,7 +41,8 @@
                 if (!im.hasFull || (featuredOnly && taken)) return;
                 taken = true;
                 out.push({
-                    src: im.full,
+                    src: im.full,           // also the slide's identity (toggleFeatured)
+                    wall: im.wall || null,
                     clockwise: O.isClockwise(im.base),
                     flip: O.isFlipped(im.base),
                     meta: O.metaFor(card, im),
@@ -51,9 +53,21 @@
         return out;
     }
 
+    // The file for a slide on this screen: its wall on a landscape screen, if it has one.
+    function srcOf(s) {
+        return O.sourceFor(s.src, s.wall, el.stage.clientWidth, el.stage.clientHeight);
+    }
+
     function layout() {
         if (!slides.length) return;
-        O.applyLayout(el.img, el.overlay, el.stage, slides[idx].clockwise, { flip: slides[idx].flip });
+        var s = slides[idx], want = srcOf(s);
+        if (el.img.getAttribute('src') && el.img.getAttribute('src') !== want) {
+            // The screen changed shape: switch between the _full and the wall.
+            el.img.onload = function () { layout(); };
+            el.img.src = want;
+            return;
+        }
+        O.applyLayout(el.img, el.overlay, el.stage, s.clockwise, { flip: s.flip });
     }
 
     function show(i) {
@@ -78,14 +92,14 @@
                 if (++failures < slides.length) show(idx + 1);
             };
             el.img.alt = s.meta.name || '';
-            el.img.src = s.src;
+            el.img.src = srcOf(s);
         }, el.img.getAttribute('src') ? FADE : 0);
     }
 
     function preload(i) {
         if (slides.length < 2) return;
         var p = new Image();
-        p.src = slides[(i + slides.length) % slides.length].src;
+        p.src = srcOf(slides[(i + slides.length) % slides.length]);
     }
 
     function schedule() {

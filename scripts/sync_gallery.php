@@ -22,9 +22,12 @@
 //
 // After a yes (or when the gallery needed no changes), if the "forgot to
 // publish" list isn't empty it also asks
-//     Publish them now (publish_images -A -a)? [y/N]
-// and runs publish_images.cmd -A -a on a yes. Newly published images join
-// the gallery on the next sync.
+//     Publish them now (publish_images ... -a)? [y/N]
+// and on a yes runs publish_images.cmd for just the Project folders that
+// need it when DSOs were named (publish_images.cmd ic1805_heart_nebula -a),
+// or publish_images.cmd -A -a for a run over every DSO. publish_images
+// ends by syncing the gallery for every Project it changed, so newly
+// published images join the gallery straight away.
 //
 //   php sync_gallery.php              show the changes, then ask
 //   php sync_gallery.php -a           apply without asking (scheduled tasks; never publishes)
@@ -298,28 +301,38 @@ function sg_yes(string $question): bool {
     return $answer === 'y' || $answer === 'yes';
 }
 
-/** Offer to run publish_images -A -a when MyWorks has unpublished renders. */
-function sg_offer_publish(?array $up): void {
+/**
+ * Offer to run publish_images when MyWorks has unpublished renders: for just
+ * the Project folders that need it when DSOs were named ($only), otherwise
+ * for everything (-A).
+ */
+function sg_offer_publish(?array $up, bool $only = false): void {
     $count = $up ? count($up['missing']) + count($up['outdated']) : 0;
     if (!$count) return;
     if (!is_file(SG_PUBLISH_CMD)) {
         echo "\n$count render(s) need publishing, but " . SG_PUBLISH_CMD . " wasn't found -- run publish_images yourself.\n";
         return;
     }
-    if (!sg_yes("$count render(s) in MyWorks aren't on the website or are newer than it. Publish them now (publish_images -A -a)?")) return;
+    $what = '-A';
+    if ($only) {
+        $folders = [];
+        foreach (array_merge($up['missing'], $up['outdated']) as $m) $folders[$m['Project']] = true;
+        $what = implode(' ', array_map(fn($f) => preg_match('/\s/', $f) ? "\"$f\"" : $f, array_keys($folders)));
+    }
+    if (!sg_yes("$count render(s) in MyWorks aren't on the website or are newer than it. Publish them now (publish_images $what -a)?")) return;
     echo "\n";
-    passthru(SG_PUBLISH_CMD . ' -A -a', $code);
+    passthru(SG_PUBLISH_CMD . ' ' . $what . ' -a', $code);
     if ($code !== 0) {
         echo "\npublish_images ended with an error (code $code).\n";
     } else {
-        echo "\nPublished. Run sync_gallery again to add any new images to the gallery.\n";
+        echo "\nPublished -- publish_images also synced the gallery for what it changed.\n";
     }
 }
 
 if (!$tot['changed']) {
     $db->rollBack();
     echo "Nothing to change in the gallery.\n";
-    if ($ask) sg_offer_publish($up);
+    if ($ask) sg_offer_publish($up, (bool)$only_keys);
     exit($tot['errors'] ? 1 : 0);
 }
 
@@ -330,7 +343,7 @@ if ($apply) {
     if (sg_yes('Apply these changes?')) {
         sg_commit($db, $all['results']);
         echo "Changes applied.\n";
-        sg_offer_publish($up);
+        sg_offer_publish($up, (bool)$only_keys);
     } else {
         $db->rollBack();
         echo "Nothing was changed.\n";

@@ -11,11 +11,20 @@
  * the information window: object details and the current image's line
  * (caption, palette, photographer). It stays open while stepping.
  *
- * Downloads are made on the fly from the plain _full and _fav files:
- * plain or captioned, portrait (9:16), landscape (16:9, the _full rotated)
- * or square (the _fav). When publish_images.py made a 4K wallpaper there
- * are also 4K Landscape (the file as is) and 4K Portrait (the wallpaper
+ * Downloads are built in the browser (overlay.js renderCanvas) from the
+ * plain web files and handed over -- nothing is stored on the server, and
+ * nothing is kept once it's saved. Every one is signed: captioned ones
+ * have the signature beside the caption, plain ones the faint watermark at
+ * the bottom right. Shapes: portrait (9:16, the _full), landscape (16:9,
+ * the _full rotated), square (4:5: the _fav, or the centre cut of the
+ * _full when there's no _fav). When publish_images.py made a 4K
+ * wallpaper there are also 4K Landscape and 4K Portrait (the wallpaper
  * turned back upright, 2160 x 3840).
+ *
+ * An image with a hand-made wall (im.wall, images/full/<base>_wall.jpg)
+ * shows the wall in the viewer on a landscape screen, and its Landscape
+ * download is the wall, as it is. Its 4K wallpaper was made from the wall,
+ * so there's no 4K Portrait (which way is "back upright" isn't known).
  *
  * The orientation dropdown (overlay.js) forces Landscape or Portrait
  * layout regardless of the screen's shape; Auto follows the screen.
@@ -140,9 +149,24 @@
 
     function curImage() { return cur ? cur.images[imgIdx] : null; }
 
+    // The file to show on this screen: the _full (else the fav), or the
+    // hand-made wall on a landscape screen. The Sun and Moon have no walls.
+    function viewSrc(im) {
+        var main = im.hasFull ? im.full : im.fav;
+        return O.sourceFor(main, cur && cur.solar ? null : im.wall,
+                           el.stage.clientWidth, el.stage.clientHeight);
+    }
+
     function layout() {
         var im = curImage();
         if (!im || el.modal.hidden) return;
+        var want = viewSrc(im);
+        if (el.img.getAttribute('src') && el.img.getAttribute('src') !== want) {
+            // The screen changed shape: switch between the _full and the wall.
+            el.img.onload = function () { layout(); el.modal.classList.remove('loading'); };
+            el.img.src = want;
+            return;
+        }
         // Sun and Moon: full width, centred, top and bottom clipped, never rotated.
         O.applyLayout(el.img, el.overlay, el.stage, O.isClockwise(im.base),
                       { fillWidth: !!cur.solar, flip: O.isFlipped(im.base) });
@@ -151,7 +175,7 @@
     function showImage() {
         var im = curImage();
         if (!im) return;
-        var src = im.hasFull ? im.full : im.fav;
+        var src = viewSrc(im);
 
         el.counter.textContent = cur.images.length > 1 ? (imgIdx + 1) + ' / ' + cur.images.length : '';
         Array.prototype.forEach.call(el.strip.children, function (t, i) {
@@ -162,15 +186,18 @@
         });
         renderImageLine(im);
         // Downloads this image can make: portrait needs the _full; square
-        // needs the _fav; landscape rotates whichever exists (a rotated
-        // 4:5 fav comes out 5:4) -- except for the Sun and Moon, which are
-        // never rotated, so they get square only.
-        el.favOpts.forEach(function (o) { o.hidden = !im.hasFav; });
+        // is the _fav, or cut from the _full; landscape rotates whichever
+        // exists (a rotated 4:5 fav comes out 5:4) -- except for the Sun
+        // and Moon, which are never rotated, so they get square only.
+        el.favOpts.forEach(function (o) { o.hidden = !im.hasFav && !im.hasFull; });
         el.fullOpts.forEach(function (o) { o.hidden = !im.hasFull; });
         el.landOpts.forEach(function (o) { o.hidden = !!cur.solar; });
         el.landHints.forEach(function (h) { h.textContent = im.hasFull ? '16:9' : '5:4'; });
-        // 4K wallpaper: only when publish_images.py made one for this image.
-        el.wallOpts.forEach(function (o) { o.hidden = !im.wall4k; });
+        // 4K wallpaper: only when publish_images.py made one for this image;
+        // no 4K Portrait when it was made from a hand-made wall.
+        el.wallOpts.forEach(function (o) {
+            o.hidden = !im.wall4k || (!!im.wall && o.getAttribute('data-shape') === 'wall4k-portrait');
+        });
         closeMenu();
 
         O.renderOverlay(el.overlay, O.metaFor(cur, im), O.signatureFor(im));
@@ -528,7 +555,14 @@
         if (!im) return;
         closeMenu();
         var wall = shape === 'wall4k' || shape === 'wall4k-portrait';
-        var src = wall ? im.wall4k : (shape === 'square' || !im.hasFull ? im.fav : im.full);
+        // Square with no _fav on the website: cut from the _full.
+        var cut45 = shape === 'square' && !im.hasFav;
+        // Landscape with a hand-made wall: the wall, as it is (no turning).
+        var useWall = shape === 'landscape' && !!im.wall && !cur.solar;
+        var src = wall ? im.wall4k
+                : useWall ? im.wall
+                : cut45 ? im.full
+                : (shape === 'square' || !im.hasFull ? im.fav : im.full);
         var suffix = shape === 'wall4k' ? '_4k' : shape === 'wall4k-portrait' ? '_4k_portrait'
                    : shape === 'square' ? '_fav' : (shape === 'landscape' ? '_landscape' : '_full');
         if (!src) return;
@@ -546,29 +580,24 @@
         var orientation = shape === 'square' ? null : shape === 'wall4k-portrait' ? 'portrait' : shape;
 
         el.modal.classList.add('busy');
-        var work;
-        if (kind === 'plain' && shape !== 'landscape' && shape !== 'wall4k-portrait') {   // portrait, square or 4K landscape: the file as is
-            // The file itself, untouched.
-            work = fetch(src).then(function (r) {
-                if (!r.ok) throw new Error('HTTP ' + r.status);
-                return r.blob();
+        // Always built on a canvas, so it's always signed (the web files are plain).
+        var own = im.isOwn === undefined || !!im.isOwn;
+        var work = Promise.all([loadImage(src), O.loadFonts()]).then(function (res) {
+            var cv = O.renderCanvas(res[0], {
+                orientation: orientation,
+                clockwise: clockwise,
+                flip: flip,
+                cut45: cut45,
+                caption: kind === 'captioned',
+                meta: O.metaFor(cur, im),
+                signature: O.downloadSignature(im),
+                watermark: own ? O.SIGNATURE : ''
             });
-        } else {
-            work = Promise.all([loadImage(src), kind === 'captioned' ? O.loadFonts() : null]).then(function (res) {
-                var cv = O.renderCanvas(res[0], {
-                    orientation: orientation,
-                    clockwise: clockwise,
-                    flip: flip,
-                    caption: kind === 'captioned',
-                    meta: O.metaFor(cur, im),
-                    signature: O.signatureFor(im)
-                });
-                return new Promise(function (resolve, reject) {
-                    cv.toBlob(function (b) { if (b) resolve(b); else reject(new Error('Could not create image')); },
-                              'image/jpeg', 0.92);
-                });
+            return new Promise(function (resolve, reject) {
+                cv.toBlob(function (b) { if (b) resolve(b); else reject(new Error('Could not create image')); },
+                          'image/jpeg', 0.92);
             });
-        }
+        });
         work.then(function (blob) { return deliver(blob, filename); })
             .catch(function (e) {
                 console.error('Download failed:', e);

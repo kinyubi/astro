@@ -5,9 +5,11 @@
 // The public gallery shows a thumb for every visible GalleryImages row
 // (grid card = the featured image's thumb, modal filmstrip = each
 // image's thumb), named images/thumbs/<BaseName>_thumb.jpg and made from
-// images/fav/<BaseName>_fav.jpg -- the same rule publish_images.py uses: fit
-// inside 300x375 keeping the fav's own ratio, never enlarged, JPEG
-// quality 70, progressive.
+// images/fav/<BaseName>_fav.jpg -- or, when there's no web fav (MyWorks has
+// no _fav), from the 4:5 cut of images/full/<BaseName>_full.jpg (full
+// width, equal amounts off the top and bottom) -- the same rule
+// publish_images.py uses: fit inside 300x375 keeping the picture's own
+// ratio, never enlarged, JPEG quality 70, progressive.
 //
 // gallery_thumbs_sync() runs after api_gallery_image.php, api_save.php
 // and api_sync_folder.php change a DSO's gallery:
@@ -28,11 +30,21 @@ function thumb_images_dir(): string {
     return dirname(__DIR__) . DIRECTORY_SEPARATOR . 'images';
 }
 
-/** Write $thumb_path from $fav_path (GD). Returns true on success. */
-function thumb_make(string $fav_path, string $thumb_path): bool {
+/** Write $thumb_path from $fav_path (GD); $cut_4x5: it's a _full, so cut
+ *  its centre 4:5 first. Returns true on success. */
+function thumb_make(string $fav_path, string $thumb_path, bool $cut_4x5 = false): bool {
     if (!function_exists('imagecreatefromjpeg')) return false;
     $src = @imagecreatefromjpeg($fav_path);
     if (!$src) return false;
+    if ($cut_4x5) {
+        $w = imagesx($src);
+        $h = imagesy($src);
+        if ($w / $h <= 0.8) { $cw = $w; $ch = (int)round($w / 0.8); $cx = 0; $cy = intdiv($h - $ch, 2); }
+        else                { $ch = $h; $cw = (int)round($h * 0.8); $cy = 0; $cx = intdiv($w - $cw, 2); }
+        $cut = imagecrop($src, ['x' => $cx, 'y' => $cy, 'width' => $cw, 'height' => $ch]);
+        if (!$cut) return false;
+        $src = $cut;
+    }
     $w = imagesx($src);
     $h = imagesy($src);
     $scale = min(THUMB_MAX_W / $w, THUMB_MAX_H / $h, 1.0);
@@ -74,9 +86,14 @@ function gallery_thumbs_sync(PDO $db, string $dso_key): array {
         foreach ($mine as $bn) {
             $fav   = $fav_dir   . DIRECTORY_SEPARATOR . $bn . '_fav.jpg';
             $thumb = $thumb_dir . DIRECTORY_SEPARATOR . $bn . '_thumb.jpg';
-            if (!is_file($fav)) continue;
+            $cut   = false;
+            if (!is_file($fav)) {           // no web fav: cut it from the web _full
+                $fav = thumb_images_dir() . DIRECTORY_SEPARATOR . 'full' . DIRECTORY_SEPARATOR . $bn . '_full.jpg';
+                $cut = true;
+                if (!is_file($fav)) continue;
+            }
             if (is_file($thumb) && filemtime($thumb) >= filemtime($fav)) continue;
-            if (thumb_make($fav, $thumb)) $result['created'][] = basename($thumb);
+            if (thumb_make($fav, $thumb, $cut)) $result['created'][] = basename($thumb);
             else                          $result['failed'][]  = basename($thumb);
         }
 
