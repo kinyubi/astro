@@ -492,7 +492,7 @@ $is_local_mode = defined('WORKS_ROOT') && is_dir(WORKS_ROOT);
       <div class="section">
         <div class="section-header">
           Gallery Images
-          <button class="btn" id="btn-sync-folder" style="font-size:11px; padding:3px 10px;" onclick="syncFolder()" title="Scan this DSO's Project folder for new/changed processed images (_fav files) and add or update their Gallery Image cards below. Also runs Audit Observations automatically afterward.">&#x21bb; Sync Folder</button>
+          <button class="btn" id="btn-sync-folder" style="font-size:11px; padding:3px 10px;" onclick="syncFolder()" title="Publish this DSO's Project folders from MyWorks (publish_images), then add or update their Gallery Image cards below from the website's _full images. Also runs Audit Observations automatically afterward.">&#x21bb; Sync Folder</button>
           <button class="btn" style="font-size:11px; padding:3px 10px;" onclick="addGalleryImageCard()" title="Manually add a Gallery Image card for this DSO, without scanning disk">+ Add Image</button>
         </div>
         <div class="section-body">
@@ -1989,7 +1989,7 @@ async function syncFolder(extraHints = {}, deleteGone = false) {
 
   const resultPanel = document.getElementById('gi-sync-result');
   resultPanel.style.display = '';
-  resultPanel.innerHTML = '<span style="color:var(--muted); font-size:12px;">Scanning folder&hellip;</span>';
+  resultPanel.innerHTML = '<span style="color:var(--muted); font-size:12px;">Publishing from MyWorks and syncing&hellip;</span>';
 
   try {
     const res  = await apiFetch('api_sync_folder.php', {
@@ -2017,7 +2017,17 @@ async function syncFolder(extraHints = {}, deleteGone = false) {
     const modeLabel = mode === 'local' ? '(local &mdash; WORKS_ROOT)' : '(remote &mdash; web images only)';
     html += `<div style="font-weight:600; margin-bottom:8px;">Sync result <span style="color:var(--muted); font-weight:400; font-size:11px;">${modeLabel}</span></div>`;
 
-    if ((data.report || []).length === 0 && (!needs_session_dir || needs_session_dir.length === 0)) {
+    // Sync Folder publishes the DSO's Project folders first (api_sync_folder.php).
+    // Show publish_images' output only when it did something or failed.
+    (data.publish || []).forEach(p => {
+      if (p.ok && /^Nothing to do\b/m.test(p.output || '')) return;
+      html += `<div style="margin:0 0 4px; font-weight:600; color:${p.ok ? 'var(--accent2)' : 'var(--danger)'};">`
+            + `${p.ok ? 'Published' : 'Publish failed'} &mdash; ${escHtml(p.folder)}</div>`
+            + `<pre style="margin:0 0 8px; padding:6px 8px; max-height:220px; overflow:auto; white-space:pre-wrap;`
+            + ` font-size:11px; background:#05070a; border:1px solid var(--border); border-radius:4px;">${escHtml(p.output || '')}</pre>`;
+    });
+
+    if ((data.report || []).length === 0 && (!needs_session_dir || needs_session_dir.length === 0) && !data.publishWrote) {
       html += `<div style="color:var(--muted);">No changes &mdash; already up to date.</div>`;
     }
 
