@@ -181,7 +181,7 @@ $is_local_mode = defined('WORKS_ROOT') && is_dir(WORKS_ROOT);
     white-space: nowrap;
   }
   .gi-preview {
-    aspect-ratio: 4 / 5; width: 100%; margin-bottom: 12px;
+    aspect-ratio: 9 / 16; width: 100%; margin-bottom: 12px;
     border: 1px solid rgba(48,54,61,0.85); border-radius: var(--radius);
     background: #05070a; position: relative; overflow: hidden;
     display: flex; align-items: center; justify-content: center;
@@ -199,6 +199,14 @@ $is_local_mode = defined('WORKS_ROOT') && is_dir(WORKS_ROOT);
     pointer-events: none;
   }
   .gi-dims:empty, .gi-preview.missing .gi-dims { display: none; }
+  /* No real fav: the card shows the whole _full instead, tagged like the Lightbox's generated favs. */
+  .gi-src-chip {
+    position: absolute; left: 6px; top: 6px; display: none; padding: 1px 6px;
+    background: rgba(5,7,10,0.75); border: 1px dashed #d08a2e; border-radius: 4px;
+    color: #e0a050; font-size: 11px; pointer-events: none;
+  }
+  .gi-preview.is-full .gi-src-chip { display: block; }
+  .gi-preview.missing .gi-src-chip { display: none; }
   .gi-preview.missing .gi-preview-empty { display: block; }
   .gi-preview.missing .gi-preview-empty { color: var(--danger); }
   .gi-card-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -213,7 +221,7 @@ $is_local_mode = defined('WORKS_ROOT') && is_dir(WORKS_ROOT);
   .gi-hidden summary { cursor: pointer; font-size: 12px; color: var(--muted); }
   .gi-hidden-list { display: grid; gap: 6px; margin-top: 8px; }
   .gi-hidden-item { display: flex; align-items: center; gap: 10px; font-size: 12px; }
-  .gi-hidden-item img { width: 48px; height: 60px; object-fit: contain; background: #05070a; border-radius: 4px; }
+  .gi-hidden-item img { width: 36px; height: 64px; object-fit: contain; background: #05070a; border-radius: 4px; }
   .gi-hidden-item .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .save-status { font-size: 12px; color: var(--muted); align-self: center; margin-right: 6px; white-space: nowrap; }
   .save-status.saving { color: var(--accent); }
@@ -2232,6 +2240,25 @@ function galleryFavUrl(baseName) {
   return trimmed ? `/images/fav/${encodeURIComponent(trimmed)}_fav.jpg` : '';
 }
 
+function galleryFullUrl(baseName) {
+  const trimmed = String(baseName || '').trim();
+  return trimmed ? `/images/full/${encodeURIComponent(trimmed)}_full.jpg` : '';
+}
+
+// A web fav exists only when MyWorks has a real _fav. When it doesn't load,
+// show the whole _full instead (tagged); "not found" only if that fails too.
+function giPreviewError(img) {
+  const preview = img.closest('.gi-preview');
+  if (img.dataset.full && img.dataset.fallback !== '1') {
+    img.dataset.fallback = '1';
+    preview.classList.add('is-full');
+    img.src = img.dataset.full;
+    return;
+  }
+  preview.classList.remove('is-full');
+  preview.classList.add('missing');
+}
+
 // Pixel size + aspect ratio of a loaded image, e.g. "1080×1350 · 4:5".
 // Named when within 2% of a common ratio (fav is normally 4:5, full 9:16,
 // wall 16:9, but some favs are deliberately 1:1 or 5:4); otherwise the
@@ -2259,7 +2286,9 @@ function updateGalleryPreview(card, baseName) {
   const url = galleryFavUrl(baseName);
 
   card.querySelector('.gi-dims').textContent = '';
-  preview.classList.remove('missing');
+  preview.classList.remove('missing', 'is-full');
+  img.dataset.fallback = '';
+  img.dataset.full = galleryFullUrl(baseName);
   if (!url) {
     img.removeAttribute('src');
     img.alt = '';
@@ -2270,7 +2299,7 @@ function updateGalleryPreview(card, baseName) {
 
   img.src = url;
   img.alt = `${baseName} fav image`;
-  empty.textContent = 'Image not found';
+  empty.textContent = 'No fav or full image found';
 }
 
 function renderGalleryImages(images) {
@@ -2314,8 +2343,9 @@ function addGalleryImageCard(img = {}) {
     </div>
     <div class="gi-preview ${favUrl ? '' : 'missing'}">
       <img class="gi-preview-img" ${favUrl ? `src="${escHtml(favUrl)}"` : ''} alt="${escHtml(baseName ? baseName + ' fav image' : '')}"
-           loading="lazy" onerror="this.closest('.gi-preview').classList.add('missing')">
-      <div class="gi-preview-empty">${favUrl ? 'Image not found' : 'Enter a base name to preview the fav image'}</div>
+           data-full="${escHtml(galleryFullUrl(baseName))}" loading="lazy" onerror="giPreviewError(this)">
+      <div class="gi-preview-empty">${favUrl ? 'No fav or full image found' : 'Enter a base name to preview the fav image'}</div>
+      <span class="gi-src-chip">no fav &middot; full</span>
       <span class="gi-dims"></span>
     </div>
     <div class="gi-card-fields">
@@ -2574,7 +2604,8 @@ function renderHiddenGalleryImages(images) {
   list.innerHTML = images.map(img => {
     const url = galleryFavUrl(img.BaseName);
     return `<div class="gi-hidden-item">
-      <img src="${escHtml(url)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+      <img src="${escHtml(url)}" data-full="${escHtml(galleryFullUrl(img.BaseName))}" alt="" loading="lazy"
+           onerror="if (this.dataset.full && this.dataset.fallback !== '1') { this.dataset.fallback = '1'; this.src = this.dataset.full; } else { this.style.visibility = 'hidden'; }">
       <span class="name" title="${escHtml(img.BaseName)}">${escHtml(img.BaseName)}${img.Caption ? ' &mdash; ' + escHtml(img.Caption) : ''}</span>
       <button class="btn" style="font-size:11px; padding:3px 10px;" onclick="unhideGalleryImage(${parseInt(img.GalleryImageID)})">Unhide</button>
     </div>`;
