@@ -156,14 +156,128 @@ function dso_sources_note(array $src, array $keptFromAi): string
     return implode(' ', $parts);
 }
 
-/** Catalogs kept in CatalogIDs (survey numbers like PGC, UGC, MCG, HD are left out). */
-const DSO_CATALOG_RE = '/^(NGC|IC|SH2-|LDN|LBN|VDB|CED|GUM|RCW|ABELL|MEL|CR|STOCK|TR|M|B)\s*(\d+[A-Z]?)$/';
+/** The 88 IAU constellations: code => [name, genitive]. */
+const DSO_CONSTELLATIONS = [
+    'AND' => ['Andromeda', 'Andromedae'],
+    'ANT' => ['Antlia', 'Antliae'],
+    'APS' => ['Apus', 'Apodis'],
+    'AQL' => ['Aquila', 'Aquilae'],
+    'AQR' => ['Aquarius', 'Aquarii'],
+    'ARA' => ['Ara', 'Arae'],
+    'ARI' => ['Aries', 'Arietis'],
+    'AUR' => ['Auriga', 'Aurigae'],
+    'BOO' => ['Bootes', 'Bootis'],
+    'CAE' => ['Caelum', 'Caeli'],
+    'CAM' => ['Camelopardalis', 'Camelopardalis'],
+    'CAP' => ['Capricornus', 'Capricorni'],
+    'CAR' => ['Carina', 'Carinae'],
+    'CAS' => ['Cassiopeia', 'Cassiopeiae'],
+    'CEN' => ['Centaurus', 'Centauri'],
+    'CEP' => ['Cepheus', 'Cephei'],
+    'CET' => ['Cetus', 'Ceti'],
+    'CHA' => ['Chamaeleon', 'Chamaeleontis'],
+    'CIR' => ['Circinus', 'Circini'],
+    'CMA' => ['Canis Major', 'Canis Majoris'],
+    'CMI' => ['Canis Minor', 'Canis Minoris'],
+    'CNC' => ['Cancer', 'Cancri'],
+    'COL' => ['Columba', 'Columbae'],
+    'COM' => ['Coma Berenices', 'Comae Berenices'],
+    'CRA' => ['Corona Australis', 'Coronae Australis'],
+    'CRB' => ['Corona Borealis', 'Coronae Borealis'],
+    'CRT' => ['Crater', 'Crateris'],
+    'CRU' => ['Crux', 'Crucis'],
+    'CRV' => ['Corvus', 'Corvi'],
+    'CVN' => ['Canes Venatici', 'Canum Venaticorum'],
+    'CYG' => ['Cygnus', 'Cygni'],
+    'DEL' => ['Delphinus', 'Delphini'],
+    'DOR' => ['Dorado', 'Doradus'],
+    'DRA' => ['Draco', 'Draconis'],
+    'EQU' => ['Equuleus', 'Equulei'],
+    'ERI' => ['Eridanus', 'Eridani'],
+    'FOR' => ['Fornax', 'Fornacis'],
+    'GEM' => ['Gemini', 'Geminorum'],
+    'GRU' => ['Grus', 'Gruis'],
+    'HER' => ['Hercules', 'Herculis'],
+    'HOR' => ['Horologium', 'Horologii'],
+    'HYA' => ['Hydra', 'Hydrae'],
+    'HYI' => ['Hydrus', 'Hydri'],
+    'IND' => ['Indus', 'Indi'],
+    'LAC' => ['Lacerta', 'Lacertae'],
+    'LEO' => ['Leo', 'Leonis'],
+    'LEP' => ['Lepus', 'Leporis'],
+    'LIB' => ['Libra', 'Librae'],
+    'LMI' => ['Leo Minor', 'Leonis Minoris'],
+    'LUP' => ['Lupus', 'Lupi'],
+    'LYN' => ['Lynx', 'Lyncis'],
+    'LYR' => ['Lyra', 'Lyrae'],
+    'MEN' => ['Mensa', 'Mensae'],
+    'MIC' => ['Microscopium', 'Microscopii'],
+    'MON' => ['Monoceros', 'Monocerotis'],
+    'MUS' => ['Musca', 'Muscae'],
+    'NOR' => ['Norma', 'Normae'],
+    'OCT' => ['Octans', 'Octantis'],
+    'OPH' => ['Ophiuchus', 'Ophiuchi'],
+    'ORI' => ['Orion', 'Orionis'],
+    'PAV' => ['Pavo', 'Pavonis'],
+    'PEG' => ['Pegasus', 'Pegasi'],
+    'PER' => ['Perseus', 'Persei'],
+    'PHE' => ['Phoenix', 'Phoenicis'],
+    'PIC' => ['Pictor', 'Pictoris'],
+    'PSA' => ['Piscis Austrinus', 'Piscis Austrini'],
+    'PSC' => ['Pisces', 'Piscium'],
+    'PUP' => ['Puppis', 'Puppis'],
+    'PYX' => ['Pyxis', 'Pyxidis'],
+    'RET' => ['Reticulum', 'Reticuli'],
+    'SCL' => ['Sculptor', 'Sculptoris'],
+    'SCO' => ['Scorpius', 'Scorpii'],
+    'SCT' => ['Scutum', 'Scuti'],
+    'SER' => ['Serpens', 'Serpentis'],
+    'SEX' => ['Sextans', 'Sextantis'],
+    'SGE' => ['Sagitta', 'Sagittae'],
+    'SGR' => ['Sagittarius', 'Sagittarii'],
+    'TAU' => ['Taurus', 'Tauri'],
+    'TEL' => ['Telescopium', 'Telescopii'],
+    'TRA' => ['Triangulum Australe', 'Trianguli Australis'],
+    'TRI' => ['Triangulum', 'Trianguli'],
+    'TUC' => ['Tucana', 'Tucanae'],
+    'UMA' => ['Ursa Major', 'Ursae Majoris'],
+    'UMI' => ['Ursa Minor', 'Ursae Minoris'],
+    'VEL' => ['Vela', 'Velorum'],
+    'VIR' => ['Virgo', 'Virginis'],
+    'VOL' => ['Volans', 'Volantis'],
+    'VUL' => ['Vulpecula', 'Vulpeculae'],
+];
 
-/** "M 33" -> "M33", "Sh 2-129" -> "SH2-129", "Barnard 150" -> "B150"; null for catalogs not kept. */
+/**
+ * Make sure a constellation code is in the Constellations table (adding it,
+ * with its IAU name and genitive, the first time a DSO is in it). Returns the
+ * code to store, or null if it isn't a real IAU constellation.
+ */
+function dso_ensure_constellation(PDO $db, ?string $code): ?string
+{
+    $code = strtoupper(preg_replace('/[^A-Za-z]/', '', (string) $code));
+    if ($code === '' || !isset(DSO_CONSTELLATIONS[$code])) return null;
+    $chk = $db->prepare('SELECT 1 FROM Constellations WHERE ConstellationID = ?');
+    $chk->execute([$code]);
+    if (!$chk->fetchColumn()) {
+        [$name, $gen] = DSO_CONSTELLATIONS[$code];
+        $db->prepare('INSERT INTO Constellations (ConstellationID, Name, GenitiveName) VALUES (?, ?, ?)')
+           ->execute([$code, $name, $gen]);
+    }
+    return $code;
+}
+
+/** Catalogs kept in CatalogIDs -- Messier, NGC, IC, Caldwell, Sharpless, LBN, LDN,
+ *  Barnard, Melotte, van den Bergh, Arp (same list as pythonscripts/dso_catalog_ids.py). */
+const DSO_CATALOG_RE = '/^(NGC|IC|SH2-|LDN|LBN|VDB|MEL|ARP|M|B|C)\s*(\d+[A-Z]?)$/';
+
+/** "M 33" -> "M33", "Sh 2-129" -> "SH2-129", "Barnard 150" -> "B150", "Caldwell 14" -> "C14"; null for catalogs not kept. */
 function dso_catalog_id(string $id): ?string
 {
     $s = strtoupper(trim($id));
-    $s = preg_replace(['/^MESSIER\s*/', '/^BARNARD\s*/', '/^SH\s*2\s*-\s*/'], ['M', 'B', 'SH2-'], $s);
+    $s = preg_replace(['/^MESSIER\s*/', '/^BARNARD\s*/', '/^SH\s*2\s*-\s*/', '/^SHARPLESS\s*(2\s*-\s*)?/',
+                       '/^CALDWELL\s*/', '/^MELOTTE\s*/', '/^VAN\s*DEN\s*BERGH\s*/'],
+                      ['M', 'B', 'SH2-', 'SH2-', 'C', 'MEL', 'VDB'], $s);
     return preg_match(DSO_CATALOG_RE, $s, $m) ? $m[1] . $m[2] : null;
 }
 

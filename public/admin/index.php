@@ -422,9 +422,27 @@ $is_local_mode = defined('WORKS_ROOT') && is_dir(WORKS_ROOT);
             <div class="note">Physical size, angular size, and moon comparison in one plain-English sentence.</div>
           </div>
           <div class="field">
+            <label>Size (arcmin, long &#215; short)</label>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <input type="number" id="f_MajorArcmin" step="0.1" min="0" placeholder="e.g. 90" autocomplete="off" oninput="sizeDimsChanged()">
+              <span>&#215;</span>
+              <input type="number" id="f_MinorArcmin" step="0.1" min="0" placeholder="e.g. 40" autocomplete="off" oninput="sizeDimsChanged()">
+            </div>
+            <input type="hidden" id="f_SizeSource">
+            <div class="note" id="size-source-note"></div>
+          </div>
+          <div class="field">
             <label>Sq Arc Mins</label>
-            <input type="number" id="f_SqArcMins" step="0.01" min="0" placeholder="e.g. 1600" autocomplete="off">
-            <div class="note">Apparent area (arcmin&#178;). Single dim: d&#178;. Two dims: d1 &#215; d2.</div>
+            <input type="number" id="f_SqArcMins" step="0.01" min="0" placeholder="e.g. 1600" autocomplete="off" oninput="sqArcMinsTyped()">
+            <div class="note">Long &#215; short (one size: d&#178;). Worked out from the size when there is one.</div>
+          </div>
+          <div class="field">
+            <label>Size Locked</label>
+            <select id="f_SizeLocked">
+              <option value="false">No</option>
+              <option value="true">Yes &mdash; scripts leave it alone</option>
+            </select>
+            <div class="note">dso_audit.py never proposes changes to a locked size.</div>
           </div>
           <div class="field">
             <label>Want Better Data? &#9733;</label>
@@ -628,13 +646,40 @@ function blurbFieldsChanged() {
 
 const fields = ['DSOKey','CommonName','ObjectTypeID','ConstellationID',
                 'RAHours','DecDegrees','Magnitude','ObjectSize','SqArcMins','DistanceLY',
+                'MajorArcmin','MinorArcmin','SizeSource','SizeLocked',
                 'SocialBlurb','WantBetter','Notes'];
+
+// Size: long x short in arcminutes. The database works Sq Arc Mins out from
+// them (objects_size_sync trigger); typing Sq Arc Mins on its own clears them.
+// These mirror that in the form so what's shown is what gets saved.
+function sizeDimsChanged() {
+  const a = parseFloat(document.getElementById('f_MajorArcmin').value);
+  const b = parseFloat(document.getElementById('f_MinorArcmin').value);
+  if (a > 0) {
+    document.getElementById('f_SqArcMins').value = Math.round(a * (b > 0 ? b : a) * 100) / 100;
+  }
+  document.getElementById('f_SizeSource').value = 'manual';
+  updateSizeSourceNote();
+}
+function sqArcMinsTyped() {
+  document.getElementById('f_MajorArcmin').value = '';
+  document.getElementById('f_MinorArcmin').value = '';
+  document.getElementById('f_SizeSource').value = '';
+  updateSizeSourceNote();
+}
+function updateSizeSourceNote() {
+  const src = document.getElementById('f_SizeSource').value.trim();
+  const has = document.getElementById('f_MajorArcmin').value.trim() !== '';
+  document.getElementById('size-source-note').textContent =
+    has ? (src ? 'From ' + (src === 'manual' ? 'you (typed in)' : src) + '.' : '')
+        : 'No dimensions yet -- dso_audit.py fills them.';
+}
 
 // Autosave sends only the fields that changed since the DSO was loaded or
 // last saved. Sending every field let a stale copy of a DSO (another tab or
 // window, or a form loaded before an AI fill) blank fields saved elsewhere --
 // e.g. wipe a blurb when only the Dec was edited.
-const NUMERIC_FIELDS = ['RAHours','DecDegrees','Magnitude'];
+const NUMERIC_FIELDS = ['RAHours','DecDegrees','Magnitude','MajorArcmin','MinorArcmin'];
 let savedFieldValues = {};
 function normFieldValue(f, v) {
   if (v === null || v === undefined) return null;
@@ -1055,6 +1100,7 @@ function loadObject(row) {
   setRADisplay(row.RAHours);
   setDecDisplay(row.DecDegrees);
   fitObjectSize();
+  updateSizeSourceNote();
   loadObjectTypes(row.ObjectTypeID || '').then(updateSolarGuard);
 
   renderCatalogTable(row.CatalogIDs || []);
@@ -1081,7 +1127,7 @@ async function newObject() {
   dismissSyncResult();
   document.getElementById('editor-title').childNodes[0].textContent = 'New DSO ';
   document.getElementById('editor-subtitle').textContent = '';
-  const selectDefaults = { WantBetter: '0' };
+  const selectDefaults = { WantBetter: '0', SizeLocked: 'false' };
   fields.forEach(f => {
     const el = document.getElementById('f_' + f);
     if (!el) return;
@@ -1092,6 +1138,7 @@ async function newObject() {
   setRADisplay(null);
   setDecDisplay(null);
   fitObjectSize();
+  updateSizeSourceNote();
   document.getElementById('f_DSOKey').disabled = false;
   document.getElementById('btn-delete').disabled = true;
   loadObjectTypes('').then(updateSolarGuard);

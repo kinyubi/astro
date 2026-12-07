@@ -32,6 +32,7 @@ require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/db_logger.php';
 require_once __DIR__ . '/../../shared/dso_sources.php';
 require_once __DIR__ . '/../../shared/visibility_refresh.php';
+require_once __DIR__ . '/../../shared/dso_followup.php';
 
 header('Content-Type: application/json');
 
@@ -190,6 +191,25 @@ PROMPT;
     if (!$src['tl']['found'] && count($fields['CatalogIDs']) > 1) $kept[] = 'catalog IDs';
 
     // ------------------------------------------------------------------
+    // Constellation and type must exist in their own tables (foreign keys):
+    // a constellation no DSO has used yet is added; a type you don't have is
+    // left blank and mentioned in the note.
+    // ------------------------------------------------------------------
+    if (!empty($fields['ConstellationID'])) {
+        $con = dso_ensure_constellation($db, $fields['ConstellationID']);
+        if ($con === null) $kept[] = 'constellation (not an IAU code: ' . $fields['ConstellationID'] . ')';
+        $fields['ConstellationID'] = $con;
+    }
+    if (!empty($fields['ObjectTypeID'])) {
+        $chk = $db->prepare('SELECT 1 FROM ObjectTypes WHERE ObjectTypeID = ?');
+        $chk->execute([$fields['ObjectTypeID']]);
+        if (!$chk->fetchColumn()) {
+            $kept[] = 'type (' . $fields['ObjectTypeID'] . ' isn\'t one of your Object Types -- left blank)';
+            $fields['ObjectTypeID'] = null;
+        }
+    }
+
+    // ------------------------------------------------------------------
     // Save the new object
     // ------------------------------------------------------------------
     $not_null_defaults = ['WantBetter' => 0];
@@ -252,6 +272,8 @@ PROMPT;
 
     // Visibility windows for /vis/span/, in the background (~30 s)
     $visibility = ($params[':RAHours'] !== null && $params[':DecDegrees'] !== null) && vr_start([$dso_key]);
+    // Catalog IDs, size, Object Type and constellation checks, in the background
+    $followup = df_start([$dso_key]);
 
     echo json_encode([
         'success'          => true,
@@ -260,7 +282,8 @@ PROMPT;
         'CommonName'       => $fields['CommonName'] ?? null,
         'position_checked' => $src['tl']['found'],
         'wikipedia'        => $src['wiki']['url'] ?? null,
-        'note'             => dso_sources_note($src, $kept) . ($visibility ? ' Visibility windows are being worked out.' : ''),
+        'note'             => dso_sources_note($src, $kept) . ($visibility ? ' Visibility windows are being worked out.' : '')
+                              . ($followup ? ' Catalog IDs, size, type and constellation are being checked.' : ''),
     ]);
 
 } catch (Throwable $e) {
@@ -268,5 +291,10 @@ PROMPT;
     // type errors, etc. -- still come back as JSON rather than an HTML
     // fatal-error page the caller can't parse.
     http_response_code(500);
+    // Also to cache/quickadd_errors.log, so the message can be read afterwards
+    $logDir = __DIR__ . '/../../cache';
+    if (!is_dir($logDir)) @mkdir($logDir, 0775, true);
+    @file_put_contents($logDir . '/quickadd_errors.log',
+        date('Y-m-d H:i:s') . ' ' . ($dso_key ?? '?') . ': ' . $e->getMessage() . "\n", FILE_APPEND | LOCK_EX);
     echo json_encode(['error' => $e->getMessage()]);
 }

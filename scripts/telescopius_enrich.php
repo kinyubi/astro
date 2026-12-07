@@ -9,8 +9,11 @@
 //   * FILLS -- blank Objects fields Telescopius can fill: Common Name,
 //     Constellation, RA / Dec, Magnitude, SqArcMins
 //   * REPLACEMENTS -- numbered, for values that differ noticeably from
-//     Telescopius (Position by > 1', Magnitude by >= 0.3, SqArcMins by
-//     > 15%, Constellation). Common Name is never replaced.
+//     Telescopius (Position by > 1', Magnitude by >= 0.3, Constellation).
+//     Common Name is never replaced. Sizes are only filled when blank: a
+//     size that's there is checked by pythonscripts/dso_audit.py instead,
+//     which weighs Wikipedia and the catalogs too (Telescopius's sizes are
+//     sometimes just the bright core).
 // SqArcMins from Telescopius = major x minor axis in arcminutes (a single
 // axis is squared), the same rule as migrate_add_sqarcmins.py.
 // A SqArcMins change comes with ObjectSize rewritten to match, as one
@@ -18,6 +21,9 @@
 // ~0.3x the full Moon's diameter."): angular size from Telescopius, Moon
 // = 31', light-years = DistanceLY x angular size (or the old text's
 // light-years when DistanceLY isn't a usable number).
+// Size fills/replacements also store the two dimensions (MajorArcmin,
+// MinorArcmin, SizeSource 'Telescopius'); the objects trigger works out
+// SqArcMins from them. DSOs with SizeLocked set get no size proposals.
 //
 // SHOWS THE PROPOSALS, THEN ASKS:
 //     Save the Telescopius data and fill the blank fields? [y/N]
@@ -33,6 +39,8 @@
 //   php telescopius_enrich.php m33 ngc7380   just these (DSO key or any catalog ID);
 //                                            already-fetched ones are re-compared
 //                                            from saved data -- no Telescopius call
+//   php telescopius_enrich.php -c            compare every DSO already fetched again,
+//                                            from saved data -- no Telescopius calls
 //   php telescopius_enrich.php -r            look everything up again (also retries
 //                                            DSOs saved as not found)
 //   php telescopius_enrich.php -a            save + fill without asking (scheduled
@@ -62,10 +70,12 @@ require_once __DIR__ . '/../shared/telescopius.php';
 const CACHE_TTL = 30 * 86400;
 
 $usage = <<<TXT
-Usage: php telescopius_enrich.php [DSO ...] [-r] [-a [-o] | -w] [-h]
+Usage: php telescopius_enrich.php [DSO ...] [-c] [-r] [-a [-o] | -w] [-h]
 
   DSO ...          only these DSOs (default: every DSO with no Telescopius data
                    yet). DSO key or any of its catalog IDs (M33 or NGC598).
+  -c, --compare    compare every DSO already fetched again, from the saved
+                   data (no Telescopius calls)
   -r, --refresh    look DSOs up on Telescopius again even if already saved
                    (also retries ones saved as not found)
   (no -a or -w)    show the proposals, then ask what to apply
@@ -83,7 +93,7 @@ TXT;
 $flags = [];
 $named = [];
 $long = ['apply' => 'a', 'what-if' => 'w', 'dry-run' => 'n', 'refresh' => 'r',
-         'overwrite' => 'o', 'help' => 'h'];
+         'overwrite' => 'o', 'help' => 'h', 'compare' => 'c'];
 foreach (array_slice($argv, 1) as $arg) {
     if (substr($arg, 0, 2) === '--') {
         $name = substr($arg, 2);
@@ -91,7 +101,7 @@ foreach (array_slice($argv, 1) as $arg) {
         $flags[$long[$name]] = true;
     } elseif (strlen($arg) > 1 && $arg[0] === '-') {
         foreach (str_split(substr($arg, 1)) as $c) {
-            if (!in_array($c, ['a', 'w', 'n', 'r', 'o', 'h'], true)) {
+            if (!in_array($c, ['a', 'w', 'n', 'r', 'o', 'h', 'c'], true)) {
                 fwrite(STDERR, "Unknown option: -$c\n\n$usage"); exit(2);
             }
             $flags[$c] = true;
@@ -105,6 +115,7 @@ $dry       = !empty($flags['w']) || !empty($flags['n']);
 $apply     = !empty($flags['a']) && !$dry;
 $overwrite = !empty($flags['o']);
 $refresh   = !empty($flags['r']);
+$compare   = !empty($flags['c']);
 $ask       = !$apply && !$dry;
 
 // ---- Database ----------------------------------------------------------
@@ -133,6 +144,9 @@ if ($missing) {
 $touch = in_array('lastupdated', $objCols, true) ? ', lastupdated = CURRENT_TIMESTAMP' : '';
 $hasSize = in_array('objectsize', $objCols, true) && in_array('distancely', $objCols, true);
 $sizeCols = $hasSize ? 'o.objectsize, o.distancely,' : '';
+// Dimension columns (dsodb/migrations/migrate_add_object_dimensions.py)
+$hasDims = !array_diff(['majorarcmin', 'minorarcmin', 'sizesource', 'sizelocked'], $objCols);
+if ($hasDims) $sizeCols .= ' o.sizelocked,';
 
 $objects = [];
 foreach ($db->query("
@@ -187,7 +201,7 @@ foreach ($objects as $k => $o) {
     $have = $o['matchstatus'] !== null;
     if ($refresh || !$have) {
         $work[$k] = 'fetch';
-    } elseif ($named && $o['matchstatus'] === 'matched') {
+    } elseif (($named || $compare) && $o['matchstatus'] === 'matched') {
         $work[$k] = 'stored';           // re-compare from saved data, no call
     } elseif ($named) {
         $work[$k] = 'fetch';            // named + saved as not found: try again
@@ -195,7 +209,7 @@ foreach ($objects as $k => $o) {
 }
 if ($skipped) echo 'Skipped: ' . implode(', ', $skipped) . "\n\n";
 if (!$work) {
-    echo $named ? "Nothing to look up.\n" : "Every DSO already has Telescopius data (use -r to look them up again).\n";
+    echo $named ? "Nothing to look up.\n" : "Every DSO already has Telescopius data (-c compares them again, -r looks them up again).\n";
     exit(0);
 }
 
@@ -429,14 +443,18 @@ foreach ($found as $k => $f) {
         }
     }
     // SqArcMins -- with ObjectSize rewritten to match, as one choice
-    if ($tSq !== null && $tSq > 0) {
+    $locked = $hasDims && filter_var($o['sizelocked'], FILTER_VALIDATE_BOOLEAN);
+    if ($tSq !== null && $tSq > 0 && !$locked) {
+        $dimCols = $hasDims
+            ? ['majorarcmin' => round($maj / 60, 2), 'minorarcmin' => round($min / 60, 2), 'sizesource' => 'Telescopius']
+            : [];
         $dims = number_format($maj / 60, $maj < 600 ? 1 : 0) . "′ x " . number_format($min / 60, $min < 600 ? 1 : 0) . "′";
         $oldSize = $hasSize ? trim((string) $o['objectsize']) : '';
         [$newSize, $sizeNote] = $hasSize ? size_text($oldSize, $o['distancely'], $maj, $min) : [null, null];
         $sizeLine = fn($from) => "                ObjectSize      " . ($from === '' ? 'blank' : $from) . "\n"
                                . "                             -> $newSize" . ($sizeNote ? "\n                                ($sizeNote)" : '');
         if ($sq === null) {
-            $cols = ['sqarcmins' => $tSq];
+            $cols = ['sqarcmins' => $tSq] + $dimCols;
             $text = 'SqArcMins       blank -> ' . number_format($tSq) . " ($dims)";
             $line = '    fill      SqArcMins       blank -> ' . number_format($tSq) . "  ($dims)";
             if ($newSize !== null && $oldSize === '') {
@@ -451,18 +469,6 @@ foreach ($found as $k => $f) {
                 $replacements[] = [$k, ['objectsize' => $newSize], "ObjectSize      $oldSize -> $newSize"];
                 $out[] = sprintf('  %-4s replace  ObjectSize to match', "[$n]") . "\n" . $sizeLine($oldSize);
             }
-        } elseif ($sq > 0 && max($sq, $tSq) / min($sq, $tSq) > 1.15) {
-            $n = count($replacements) + 1;
-            $cols = ['sqarcmins' => $tSq];
-            $text = 'SqArcMins       ' . number_format($sq) . ' -> ' . number_format($tSq);
-            $line = sprintf('  %-4s replace  SqArcMins       %s -> %s  (%s)', "[$n]", number_format($sq), number_format($tSq), $dims);
-            if ($newSize !== null && $oldSize !== $newSize) {
-                $cols['objectsize'] = $newSize;
-                $text .= "; ObjectSize -> $newSize";
-                $line .= "\n" . $sizeLine($oldSize);
-            }
-            $replacements[] = [$k, $cols, $text];
-            $out[] = $line;
         }
     }
 
@@ -557,7 +563,8 @@ $ins = $db->prepare("
         fetchedat = now()
 ");
 $json = fn($v) => $v === null ? null : json_encode($v, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-$allowed = ['commonname', 'constellationid', 'rahours', 'decdegrees', 'magnitude', 'sqarcmins', 'objectsize'];
+$allowed = ['commonname', 'constellationid', 'rahours', 'decdegrees', 'magnitude', 'sqarcmins', 'objectsize',
+            'majorarcmin', 'minorarcmin', 'sizesource'];
 
 try {
     $db->beginTransaction();

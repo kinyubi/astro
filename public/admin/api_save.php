@@ -33,6 +33,14 @@ require_once __DIR__ . '/auth_api.php';
 require_once __DIR__ . '/db_logger.php';
 require_once __DIR__ . '/gallery_helpers.php';
 require_once __DIR__ . '/../../shared/visibility_refresh.php';
+require_once __DIR__ . '/../../shared/dso_followup.php';
+
+/** Catalog IDs: uppercase, and no spaces when they have a number ("GUM 1" -> "GUM1"). */
+function cid_tidy(string $id): string
+{
+    $id = strtoupper(trim($id));
+    return preg_match('/\d/', $id) ? preg_replace('/\s+/', '', $id) : $id;
+}
 
 header('Content-Type: application/json');
 
@@ -61,6 +69,7 @@ $new_link_ids    = [];
 $gallery_state   = null;
 
 try {
+    $created = false;
     $db = get_db();
     $db->beginTransaction();
 
@@ -81,6 +90,12 @@ try {
         'ObjectSize', 'SqArcMins', 'DistanceLY', 'SocialBlurb', 'WantBetter',
         'Notes',
     ];
+    // Size dimensions (migrate_add_object_dimensions.py) -- only once the columns exist
+    $has_dims = (bool) $db->query("SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'objects' AND column_name = 'sizelocked'")->fetchColumn();
+    if ($has_dims) {
+        array_push($allowed_cols, 'MajorArcmin', 'MinorArcmin', 'SizeSource', 'SizeLocked');
+    }
 
     $updates = [];
     $params  = [];
@@ -99,7 +114,8 @@ try {
         $stmt->execute($params);
 
         if ($stmt->rowCount() === 0) {
-            $not_null_defaults = ['WantBetter' => 0];
+            $created = true;
+            $not_null_defaults = ['WantBetter' => 0, 'SizeLocked' => 'false'];
             $cols   = array_merge(['DSOKey'], $allowed_cols);
             $values = array_merge([':DSOKey'], array_map(fn($c) => ":$c", $allowed_cols));
             $insert_params = [':DSOKey' => $dso_key];
@@ -120,7 +136,7 @@ try {
     if (!empty($body['CatalogIDsComplete']) && isset($body['CatalogIDs']) && is_array($body['CatalogIDs'])) {
         $keep = [];
         foreach ($body['CatalogIDs'] as $entry) {
-            $cid = strtoupper(trim($entry['CatalogID'] ?? ''));
+            $cid = cid_tidy((string) ($entry['CatalogID'] ?? ''));
             if ($cid) $keep[$cid] = (int)($entry['IsPrimary'] ?? 0);
         }
         if ($keep) {
@@ -144,7 +160,7 @@ try {
             ON CONFLICT DO NOTHING
         ");
         foreach ($body['CatalogIDs'] as $entry) {
-            $cid = strtoupper(trim($entry['CatalogID'] ?? ''));
+            $cid = cid_tidy((string) ($entry['CatalogID'] ?? ''));
             if (!$cid) continue;
             $stmt->execute([
                 ':cid'     => $cid,
@@ -307,6 +323,9 @@ try {
         if (($new === null) !== ($old === null) || ($new !== null && abs($new - $old) > 1e-6)) $pos_changed = true;
     }
     if ($pos_changed) vr_start([$dso_key]);
+    // A new DSO (Create DSO): Telescopius data, Catalog IDs, size, type and
+    // constellation are checked in the background (shared/dso_followup.php).
+    if ($created) df_start([$dso_key]);
 
     // Featured/BaseName/new rows may have changed: keep thumbs in step
     // (thumb_helpers.php). Only when this save touched GalleryImages.
@@ -319,6 +338,7 @@ try {
         'newLinkIds'         => (object)$new_link_ids,
         'gallery'            => $gallery_state,
         'visibilityRefresh'  => $pos_changed,
+        'followUp'           => $created,
     ]);
 
 } catch (Throwable $e) {
